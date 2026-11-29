@@ -1,0 +1,182 @@
+#!/bin/bash
+
+set -euo pipefail
+umask 077
+export PATH=/usr/local/node/bin:/usr/bin:/bin
+
+root=/var/www/aster-archive
+service=aster-archive.service
+host=www.iconquestion.com
+switched=0
+healthy=0
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+[[ $EUID == 0 && $# == 0 ]] || fail 'Run this entry point through the deployment account.'
+exec 9>/run/aster-archive-cutover.lock
+flock -n 9 || fail 'Another release holds the deployment lock.'
+
+IFS=' ' read -r -n 256 -t 10 revision digest size extra ||
+  fail 'Expected a release header on stdin.'
+[[ "$revision" =~ ^[a-f0-9]{40}$ &&
+   "$digest" =~ ^[a-f0-9]{64}$ &&
+   "$size" =~ ^[1-9][0-9]{0,8}$ &&
+   -z "$extra" ]] || fail 'Invalid release header.'
+(( size <= 134217728 )) || fail 'Release archive exceeds 128 MiB.'
+
+previous=$(readlink -- "$root/current")
+[[ "$previous" =~ ^releases/[a-f0-9]{40}$ ]] || fail 'Invalid current release pointer.'
+test "$(cat "$root/$previous/REVISION")" = "${previous#releases/}"
+systemctl is-active --quiet "$service"
+work=$(mktemp -d "$root/.deploy.XXXXXX")
+
+point_current() {
+  ln -sTf -- "$1" "$work/current.next" &&
+    mv -Tf -- "$work/current.next" "$root/current"
+}
+
+wait_ready() {
+  local expected="$1" pid attempt
+  for attempt in {1..24}; do
+    pid=$(systemctl show "$service" -p MainPID --value)
+    if [[ "$pid" =~ ^[1-9][0-9]*$ ]] &&
+       [[ "$(readlink -f "/proc/$pid/cwd" 2>/dev/null)" == "$root/$expected" ]] &&
+       [[ "$(curl -fsS --max-time 1 http://127.0.0.1:8080/api/status 2>/dev/null)" == '{"message":"ok"}' ]]; then
+      return 0
+    fi
+    sleep .25
+  done
+  printf 'Release %s did not become healthy.\n' "$expected" >&2
+  return 1
+}
+
+smoke() {
+  local target="$1" media="$2"
+  curl -fsS --max-time 4 --resolve "$host:443:127.0.0.1" \
+    "https://$host/api/status" -o "$work/health" &&
+    test "$(cat "$work/health")" = '{"message":"ok"}' || return 1
+  curl -fsS --max-time 4 --http1.1 --resolve "$host:443:127.0.0.1" \
+    -H 'Range: bytes=0-15' "https://$host/api/18" \
+    -D "$work/range.headers" -o "$work/range.body" &&
+    grep -q ' 206 ' "$work/range.headers" &&
+    grep -Fqi "Content-Type: $media" "$work/range.headers" &&
+    grep -qi '^Content-Range: bytes 0-15/[0-9]' "$work/range.headers" || return 1
+  if [[ "$media" == text/plain ]]; then
+    test "$(wc -c < "$work/range.body")" = 16 || return 1
+  fi
+  curl -fsS --max-time 4 --http1.1 --raw --resolve "$host:8443:127.0.0.1" \
+    -H 'Connection: TE' -H 'TE: trailers' "https://$host:8443/api/17" \
+    -D "$work/trailer.headers" -o "$work/trailer.body" &&
+    grep -qi '^Trailer:' "$work/trailer.headers" &&
+    grep -qi '^X-Never-Be-Apart:' "$work/trailer.body" || return 1
+  timeout 5 openssl s_client -alpn h2 -connect 127.0.0.1:9443 \
+    -servername "$host" -verify_hostname "$host" -verify_return_error \
+    </dev/null > "$work/alpn" 2>&1 &&
+    grep -q 'ALPN protocol: h2' "$work/alpn" || return 1
+  timeout 6 node - "$root/$target" "$host" <<'JS'
+const WebSocket = require(process.argv[2] + '/node_modules/ws');
+const ws = new WebSocket('wss://' + process.argv[3] + '/api/15/challenge', {
+  handshakeTimeout: 3500,
+  lookup(_hostname, options, callback) {
+    if (options.all) callback(null, [{ address: '127.0.0.1', family: 4 }]);
+    else callback(null, '127.0.0.1', 4);
+  },
+});
+ws.once('message', (data) => {
+  if (typeof JSON.parse(data.toString()).message !== 'string') process.exitCode = 1;
+  ws.terminate();
+});
+ws.once('error', (error) => { console.error(error.message); process.exitCode = 1; });
+JS
+}
+
+cleanup() {
+  local status=$?
+  trap - EXIT
+  if (( switched && ! healthy )); then
+    printf 'Release %s failed; restoring %s.\n' "$revision" "$previous" >&2
+    if point_current "$previous" && systemctl restart "$service" &&
+       wait_ready "$previous" && smoke "$previous" "$previous_media"; then
+      printf 'Rollback verified.\n' >&2
+    else
+      printf 'Rollback could not be verified.\n' >&2
+    fi
+    status=1
+  fi
+  if [[ "$work" == "$root/.deploy."* && "$(readlink -e -- "$work")" == "$work" ]]; then
+    rm -rf -- "$work"
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+timeout 60 head -c "$size" > "$work/release.tar.gz"
+test "$(stat -c '%s' "$work/release.tar.gz")" = "$size"
+printf '%s  %s\n' "$digest" "$work/release.tar.gz" | sha256sum -c --status -
+
+target="releases/$revision"
+if [[ -e "$root/$target" || -L "$root/$target" ]]; then
+  test "$(readlink -e -- "$root/$target")" = "$root/$target"
+  test "$(cat "$root/$target/REVISION")" = "$revision"
+else
+  mkdir "$work/release"
+  python3 - "$work/release.tar.gz" "$work/release" <<'PY'
+import os
+import sys
+import tarfile
+
+os.umask(0o022)
+with tarfile.open(sys.argv[1], 'r:gz') as archive:
+    def bounded_members():
+        size = 0
+        for count, member in enumerate(archive, 1):
+            size += member.size
+            if count > 20000 or size > 512 * 1024 * 1024:
+                raise ValueError('Unpacked release exceeds the deployment limit')
+            yield member
+
+    archive.extractall(sys.argv[2], members=bounded_members(), filter='data')
+PY
+  test "$(cat "$work/release/REVISION")" = "$revision"
+  test -f "$work/release/src/index.js"
+  test -d "$work/release/node_modules"
+  test ! -e "$work/release/config" && test ! -L "$work/release/config"
+  test ! -e "$work/release/logs" && test ! -L "$work/release/logs"
+  chmod 0755 "$work/release"
+  install -d -m 0755 "$work/release/config"
+  ln -s /etc/aster-archive/production.env "$work/release/config/.env"
+  ln -s /var/log/aster-archive "$work/release/logs"
+  mv -T -- "$work/release" "$root/$target"
+fi
+/usr/sbin/runuser -u aster-archive -- test -r "$root/$target/src/index.js"
+/usr/sbin/runuser -u aster-archive -- test -r "$root/$target/node_modules/express/package.json"
+
+if [[ "$previous" == "$target" ]]; then
+  wait_ready "$target" && smoke "$target" text/plain ||
+    fail 'The current release failed its checks.'
+  printf 'Release %s is already healthy.\n' "$revision"
+  exit 0
+fi
+
+previous_media=$(curl -fsS --max-time 4 --resolve "$host:443:127.0.0.1" \
+  -H 'Range: bytes=0-15' -w '%{content_type}' -o /dev/null "https://$host/api/18")
+case "$previous_media" in
+  'text/plain'*) previous_media=text/plain ;;
+  'application/json'*) previous_media=application/json ;;
+  *) fail 'Existing Range response failed the release check.' ;;
+esac
+smoke "$previous" "$previous_media" || fail 'The current release failed its checks.'
+
+switched=1
+point_current "$target"
+systemctl restart "$service"
+wait_ready "$target"
+smoke "$target" text/plain || fail 'The new release failed its protocol checks.'
+healthy=1
+printf 'Published %s; rollback release %s retained.\n' "$revision" "${previous#releases/}"
