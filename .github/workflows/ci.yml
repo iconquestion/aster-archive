@@ -7,28 +7,12 @@ env:
   NODE_VERSION: 24.14.0
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
-    paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
-      - 'LICENSE-*'
-      - 'CODE_OF_CONDUCT*'
-      - 'CONTRIBUTING*'
-      - 'SECURITY*'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE*'
-  pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'LICENSE'
-      - 'LICENSE-*'
-      - 'CODE_OF_CONDUCT*'
-      - 'CONTRIBUTING*'
-      - 'SECURITY*'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE*'
   workflow_dispatch:
 
 concurrency:
@@ -83,3 +67,22 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+  ci-gate:
+    name: ci-gate
+    runs-on: ubuntu-latest
+    needs: [format, lint, test]
+    if: ${{ always() }}
+    steps:
+      - name: Require all checks to succeed
+        shell: bash
+        env:
+          FORMAT_RESULT: ${{ needs.format.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          printf 'format=%s lint=%s test=%s\n' \
+            "$FORMAT_RESULT" "$LINT_RESULT" "$TEST_RESULT"
+          [[ "$FORMAT_RESULT" == success &&
+             "$LINT_RESULT" == success &&
+             "$TEST_RESULT" == success ]]
