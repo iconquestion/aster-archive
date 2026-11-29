@@ -131,21 +131,27 @@ describe('Protocol-specific levels', () => {
     const res = await httpsRequest({
       port: runtime.httpsPort,
       path: '/api/17',
+      headers: { Connection: 'TE', TE: 'trailers' },
     });
 
     expect(res.status).toBe(200);
+    expect(JSON.parse(res.bodyText).message).toEqual(expect.any(String));
+    expect(res.bodyText).not.toContain('18-p3t7w0j6kd');
     expect(res.headers.trailer.toLowerCase()).toContain('x-never-be-apart');
-    expect(res.trailers['x-never-be-apart']).toContain('18-p3t7w0j6kd');
+    const postscript = res.trailers['x-never-be-apart'];
+    expect(postscript).toContain('18-p3t7w0j6kd');
+    expect(decodeURIComponent(postscript)).toMatch(/\p{Script=Han}/u);
   });
 });
 
-function httpsRequest({ port, path }) {
+function httpsRequest({ port, path, headers }) {
   return new Promise((resolve, reject) => {
     const req = https.request(
       {
         hostname: '127.0.0.1',
         port,
         path,
+        headers,
         method: 'GET',
         rejectUnauthorized: false,
       },

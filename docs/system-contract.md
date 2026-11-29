@@ -46,7 +46,7 @@
 
 ### `GET /api/17`
 
-玩家通过 HTTPS 访问。返回 `200` 和 JSON 正文，响应头声明 `Trailer`，响应结束时附加包含第 18 关线索的 Trailer。
+线上通过 HTTPS 的 `8443` 端口访问，本地页面请求同源地址。返回 `200` 和 JSON 正文，响应头声明 `Trailer`，响应结束时附加包含第 18 关线索的 Trailer。Trailer 中的中文使用 UTF-8 百分号编码。
 
 ### `GET /api/21` 与 `GET /api/analytics.js`
 

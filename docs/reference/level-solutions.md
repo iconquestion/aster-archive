@@ -532,7 +532,7 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 
    `https://www.iconquestion.com:8443/api/17`
 
-   注意这里是 `8443`。
+   线上使用 `8443`。本地使用页面同源地址，例如 `http://localhost:8080/api/17`。
 
 2. 先查看普通响应头。
 
@@ -546,14 +546,14 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 
    ```json
    {
-     "message": "在这个世界上，有些东西是无法用言语表达的。就像这封信一样，它承载着无尽的情感和回忆......"
+     "message": "在这个世界上，有些东西是无法用言语表达的。就像这封信一样，它承载着无尽的情感和回忆......我只想把永远爱你写进信的结尾......"
    }
    ```
 
-4. 继续读取 Trailer。
+4. 用支持 Trailer 的客户端读取响应。使用 curl 时，可以在 HTTP/1.1 请求中带上 `Connection: TE` 和 `TE: trailers`，并加 `-i --raw` 查看正文之后的 `X-Never-Be-Apart`。中文部分使用 UTF-8 百分号编码，解码后的附言如下。
 
-   ```http
-   X-Never-Be-Apart: the-end-is-not-the-end...my-dear-18-p3t7w0j6kd...
+   ```text
+   愿上帝保佑我们渡过这次......我们终会重逢......致我最爱的 18-p3t7w0j6kd
    ```
 
 ### 答案

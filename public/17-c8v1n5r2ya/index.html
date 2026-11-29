@@ -16,9 +16,17 @@
             <div class="card-body p-4 p-md-5 puzzle-copy">
               <h1 class="display-6 fw-bold mb-3">17 - Für Elise</h1>
               <p class="text-secondary mb-2">
-                你发现了一间音乐室，里面摆放着一架古老的钢琴。
+                房间里再没有其他东西。你离开了房间，发现此时正身处中央天井的二楼平台，那口大钟此时正位于你脚下。你有些恍惚。
               </p>
-              <p class="text-secondary mb-2">琴上放着一封早已泛黄的情书。</p>
+              <p class="text-secondary mb-2">
+                沿着走廊继续前行，你进入了一间有些昏暗的音乐室，里面摆放着一架古老的钢琴。
+              </p>
+              <p class="text-secondary mb-2">
+                分隔外界的墙壁坍塌出了一道缺口，黄昏的余晖透过缺口恰好洒在钢琴上。
+              </p>
+              <p class="text-secondary mb-2">
+                走近去看，琴上放着一封早已泛黄的情书。
+              </p>
               <p class="text-secondary mb-2">
                 你小心翼翼地打开它，生怕它脆弱得碎掉。
               </p>
@@ -34,13 +42,13 @@
                     打开信封
                   </button>
                 </div>
-                <p id="envelope_content" class="result-panel"></p>
+                <p id="envelope_content" class="result-panel" role="status"></p>
               </div>
 
               <div class="hint-panel mt-4">
                 <details>
                   <summary>Hint</summary>
-                  <p class="mb-0">藏"头"书。</p>
+                  <p class="mb-0">藏头于尾，露情于心。</p>
                 </details>
               </div>
             </div>
@@ -50,11 +58,12 @@
     </main>
     <script src="/js/get_json_response.js"></script>
     <script>
-      get_json_response(
-        'get_envelope',
-        'envelope_content',
-        'https://www.iconquestion.com:8443/api/17'
-      );
+      const envelopeUrl = new URL('/api/17', location.origin);
+      if (envelopeUrl.origin === 'https://www.iconquestion.com') {
+        envelopeUrl.port = '8443';
+      }
+
+      get_json_response('get_envelope', 'envelope_content', envelopeUrl.href);
     </script>
     <script src="/js/analytics.js"></script>
   </body>
