@@ -124,7 +124,7 @@ jobs:
     needs: package
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     environment:
       name: production
       url: https://www.iconquestion.com/
