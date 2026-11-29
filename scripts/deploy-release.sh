@@ -116,9 +116,15 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-timeout 60 head -c "$size" > "$work/release.tar.gz"
-test "$(stat -c '%s' "$work/release.tar.gz")" = "$size"
-printf '%s  %s\n' "$digest" "$work/release.tar.gz" | sha256sum -c --status -
+if timeout 240 head -c "$size" > "$work/release.tar.gz"; then
+  received=$(stat -c '%s' "$work/release.tar.gz")
+  test "$received" = "$size" || fail "Incomplete release upload: $received of $size bytes."
+else
+  received=$(stat -c '%s' "$work/release.tar.gz")
+  fail "Release upload did not complete: $received of $size bytes received."
+fi
+printf '%s  %s\n' "$digest" "$work/release.tar.gz" | sha256sum -c --status - ||
+  fail 'Release archive checksum mismatch.'
 
 target="releases/$revision"
 if [[ -e "$root/$target" || -L "$root/$target" ]]; then
