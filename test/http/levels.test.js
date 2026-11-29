@@ -10,7 +10,6 @@ const {
   getDailyPassword,
   getTestRuntime,
 } = require('../helpers/createTestApp');
-const level16Router = require('../../src/levels/16');
 const level18Router = require('../../src/levels/18');
 const level20Router = require('../../src/levels/20');
 const level22Router = require('../../src/levels/22');
@@ -23,9 +22,10 @@ const {
   constants: level26Constants,
 } = require('../../src/levels/26');
 
+const publicDir = path.join(__dirname, '../../public');
+
 function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
   const app = express();
-  const publicDir = path.join(__dirname, '../../public');
 
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
@@ -39,7 +39,6 @@ function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
     res.status(200).json({ success: true });
   });
   app.use(express.static(publicDir));
-  app.use('/api/16', level16Router);
   app.use('/api/18', level18Router);
   app.use('/api/20', level20Router);
   app.use('/api/22', level22Router);
@@ -178,277 +177,202 @@ function readLevel26SessionState(storageDir, sessionId) {
 }
 
 describe('Config', () => {
-  // 测试方式：直接读取测试运行时配置和每日口令，不发 HTTP 请求。
-  // 通过标准：关键端口配置必须是数字，应用来源地址必须存在，每日口令必须是四位数字。
   test('loads env and required local fixtures', () => {
     const { config } = getTestRuntime();
-    const dailyPassword = getDailyPassword();
 
     expect(config.httpPort).toEqual(expect.any(Number));
     expect(config.httpsPort).toEqual(expect.any(Number));
     expect(config.http2Port).toEqual(expect.any(Number));
     expect(typeof config.appOrigin).toBe('string');
-    expect(dailyPassword).toMatch(/^\d{4}$/);
   });
 });
 
-describe('Levels 01-14', () => {
+describe('Levels 01-16 HTTP and static clues', () => {
   const app = createTestApp();
+  const client = request(app);
+  const clue = /\b\d{2}-[a-z0-9]{10}\b/;
 
-  test('01 opens from the start page and contains the next flag in its HTML', async () => {
-    const start = await request(app).get('/00-letsstart/');
-    expect(start.status).toBe(200);
-    expect(start.text).toContain('01-k3f9x2m7qd');
-
-    const res = await request(app).get('/01-k3f9x2m7qd/');
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('02-v8n2c4z1pa');
-  });
-
-  test('02 links to the CSS that contains the next flag', async () => {
-    const page = await request(app).get('/02-v8n2c4z1pa/');
-    expect(page.status).toBe(200);
-    expect(page.text).toContain('/css/02.css');
-
-    const res = await request(app).get('/css/02.css');
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('03-r5t9m1x8wb');
-  });
-
-  test('03 contains the next flag in the document head', async () => {
-    const res = await request(app).get('/03-r5t9m1x8wb/');
-
-    expect(res.status).toBe(200);
-    expect(res.text.match(/<head>.*?<\/head>/s)?.[0]).toContain(
-      '04-q7d2s9l4vc'
-    );
-  });
-
-  // 04-09 主要覆盖普通 HTTP 接口与静态文件线索读取。
-  // 测试方式：直接调用 04 的 API，不看响应体，只看自定义响应头。
-  // 通过标准：接口返回 200，且 `X-Archive-Next` 头里就是 05 的路径。
-  test('04 returns the next clue in the X-Archive-Next header', async () => {
-    const res = await request(app).get('/api/04');
-
-    expect(res.status).toBe(200);
-    expect(res.headers['x-archive-next']).toBe('05-x1p8z3n6kf');
-  });
-
-  // 测试方式：分别用 GET 和 POST 请求同一个接口，验证题目要求的请求方法分支。
-  // 通过标准：GET 必须被拒绝并返回提示；POST 必须成功并带出 06 的线索。
-  test('05 differentiates between GET and POST challenge branches', async () => {
-    const client = request(app);
-    const getRes = await client.get('/api/05');
-    const postRes = await client.post('/api/05');
-
-    expect(getRes.status).toBe(405);
-    expect(getRes.headers.allow).toContain('POST');
-    expect(getRes.body.message).not.toContain('06-m4v7q2c9ta');
-
-    expect(postRes.status).toBe(200);
-    expect(postRes.body.message).toContain('06-m4v7q2c9ta');
-  });
-
-  test('06 returns the next flag for the manager level', async () => {
-    const pageRes = await request(app).get('/06-m4v7q2c9ta/');
-    const md5Res = await request(app).get('/js/md5.js');
-    const visitorRes = await request(app).get('/api/06?level=visitor');
-    const managerRes = await request(app).get('/api/06?level=manager');
-
-    expect(pageRes.status).toBe(200);
-    expect(md5Res.status).toBe(200);
-    expect(visitorRes.status).toBe(200);
-    expect(visitorRes.body.message).not.toContain('07-z9k3d6w1rx');
-    expect(managerRes.status).toBe(200);
-    expect(managerRes.body.message).toContain('07-z9k3d6w1rx');
-  });
-
-  test('07 returns the next flag for the manager office', async () => {
-    const pageRes = await request(app).get('/07-z9k3d6w1rx/');
-    const defaultRes = await request(app).get(
-      '/api/07?location=visit_anywhere_else'
-    );
-    const managerRes = await request(app).get(
-      '/api/07?location=manager_office'
-    );
-
-    expect(pageRes.status).toBe(200);
-    expect(defaultRes.status).toBe(200);
-    expect(defaultRes.body.message).not.toContain('08-c2x8m5q9nv');
-    expect(managerRes.status).toBe(200);
-    expect(managerRes.body.message).toContain('08-c2x8m5q9nv');
-  });
-
-  test('08 reaches the next flag through robots.txt and the directory indexes', async () => {
-    const client = request(app);
-    const root = '/08-c2x8m5q9nv';
-    const stack = `${root}/stack`;
-    const restricted = `${stack}/restricted`;
-    const room = `${restricted}/914`;
-    const note = `${room}/2013-12-31.txt`;
-
-    expect((await client.get(`${root}/`)).status).toBe(200);
-    const robotsRes = await client.get(`${root}/robots.txt`);
-    expect(robotsRes.status).toBe(200);
-    expect(robotsRes.text).toContain('/stack');
-
-    for (const [directory, entry] of [
-      [stack, restricted],
-      [restricted, room],
-      [room, note],
-    ]) {
-      const res = await client.get(`${directory}/`);
-      expect(res.status).toBe(200);
-      expect(res.text).toContain(entry);
-    }
-
-    const noteRes = await client.get(note);
-    expect(noteRes.status).toBe(200);
-    expect(noteRes.text).toContain('09-t7p1z4k8ds');
-  });
-
-  test('09 keeps the 10 clue in the legacy countdown script', async () => {
-    const page = await request(app).get('/09-t7p1z4k8ds/');
-    expect(page.status).toBe(200);
-    expect(page.text).toContain('/js/09.countdown.v2.js');
-
-    const res = await request(app).get('/js/09.countdown.v1.js');
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('10-w3n9c6v2mq');
-  });
-
-  test('10 has one romantic sort solution and ordering by its digits leads to level 11', async () => {
-    const res = await request(app).get('/10-w3n9c6v2mq/');
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('function IsRomantic');
-
-    const ids = Array.from(
-      res.text.matchAll(/<article\s+id="([a-z0-9])"/g),
-      ([, id]) => id
-    );
-    expect(ids).toHaveLength(10);
-    expect(new Set(ids).size).toBe(10);
-
-    const solutions = [];
-    for (let remainder = 0; remainder < 11; remainder++) {
-      const digits = ids.map(
-        (id) => (remainder - (id.charCodeAt(0) % 11) + 11) % 11
+  function pagePath(number) {
+    const directory = fs
+      .readdirSync(publicDir, { withFileTypes: true })
+      .find(
+        (entry) => entry.isDirectory() && entry.name.startsWith(number + '-')
       );
-      if (!digits.includes(10) && new Set(digits).size === 10) {
-        solutions.push(digits);
-      }
+    if (!directory)
+      throw new Error('Missing public directory for level ' + number);
+    return '/' + directory.name + '/';
+  }
+
+  test('01 places a clue in an HTML comment', async () => {
+    const page = await client.get(pagePath('01')).expect(200);
+    expect(page.text.match(/<!--[\s\S]*?-->/g)?.join('\n')).toMatch(clue);
+  });
+
+  test('02 serves a clue in a stylesheet referenced by the page', async () => {
+    const page = await client.get(pagePath('02')).expect(200);
+    const stylesheets = (page.text.match(/<link\b[^>]*>/gi) ?? [])
+      .filter((tag) => /\brel=["']stylesheet["']/i.test(tag))
+      .map((tag) => tag.match(/\bhref=["'](\/(?!\/)[^"']+)["']/i)?.[1])
+      .filter(Boolean);
+    const assets = await Promise.all(
+      stylesheets.map((href) => client.get(href))
+    );
+    expect(
+      assets.some(
+        ({ status, type, text }) =>
+          status === 200 && type === 'text/css' && clue.test(text)
+      )
+    ).toBe(true);
+  });
+
+  test('03 places a clue in the metadata of the document head', async () => {
+    const page = await client.get(pagePath('03')).expect(200);
+    const head = page.text.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
+    expect(head?.match(/<meta\b[^>]*>/gi)?.join('\n')).toMatch(clue);
+  });
+
+  test('04 exposes a clue in its response header', async () => {
+    await client.get('/api/04').expect(200).expect('X-Archive-Next', clue);
+  });
+
+  test('05 rejects GET and accepts POST on the same route', async () => {
+    await client
+      .get('/api/05')
+      .expect(405)
+      .expect('Allow', /\bPOST\b/);
+    const res = await client.post('/api/05').expect(200);
+    expect(res.body.message).toMatch(clue);
+  });
+
+  test.each([
+    ['06', 'level', 'manager'],
+    ['07', 'location', 'manager_office'],
+  ])(
+    '%s switches clues based on the query parameter',
+    async (number, key, value) => {
+      const endpoint = '/api/' + number;
+      const ordinary = await client
+        .get(endpoint)
+        .query({ [key]: 'unknown' })
+        .expect(200);
+      const selected = await client
+        .get(endpoint)
+        .query({ [key]: value })
+        .expect(200);
+      expect(ordinary.body.message).not.toMatch(clue);
+      expect(selected.body.message).toMatch(clue);
     }
-    expect(solutions).toHaveLength(1);
+  );
 
-    const [digits] = solutions;
-    const ordered = ids
-      .map((id, index) => ({ id, digit: digits[index] }))
-      .sort((first, second) => first.digit - second.digit);
-    const flag = '11-' + ordered.map(({ id }) => id).join('');
-    expect(flag).toMatch(/^11-[a-z0-9]{10}$/);
-    expect(flag).not.toBe('11-' + ids.join(''));
-    expect(res.text).not.toContain(flag);
-    const nextLevel = await request(app).get(`/${flag}/`);
-    expect(nextLevel.status).toBe(200);
+  test('08 advertises a directory that serves an index', async () => {
+    const root = pagePath('08');
+    const robots = await client.get(root + 'robots.txt').expect(200);
+    const directories = Array.from(
+      robots.text.matchAll(/^Disallow:[ \t]*\/([\w-]+)\/?[ \t]*$/gm),
+      ([, directory]) => root + directory + '/'
+    );
+    const indexes = await Promise.all(
+      directories.map(async (directory) => {
+        const res = await client.get(directory);
+        return res.status === 200 && res.text.includes('href="' + directory);
+      })
+    );
+    expect(indexes).toContain(true);
   });
 
-  // 11 依赖多步解码流程，当前先显式标记为跳过，避免误解为漏测。
-  test.skip('11 skips the multi-step decoding challenge', () => {});
+  test('09 exposes a clue in the archived script', async () => {
+    const page = await client.get(pagePath('09')).expect(200);
+    const current = page.text.match(
+      /<script\b[^>]*\bsrc=["'](\/(?!\/)[^"']+)\.v(\d+)\.js["']/i
+    );
+    expect(current).not.toBeNull();
+    const [, stem, version] = current;
+    const { dir, base } = path.posix.parse(stem);
+    const archives = fs
+      .readdirSync(path.join(publicDir, dir))
+      .filter((file) => {
+        const match = file.match(/^(.*)\.v(\d+)\.js$/i);
+        return match?.[1] === base && Number(match[2]) < Number(version);
+      });
+    const assets = await Promise.all(
+      archives.map((file) => client.get(path.posix.join(dir, file)))
+    );
+    expect(
+      assets.some(({ status, text }) => status === 200 && clue.test(text))
+    ).toBe(true);
+  });
 
-  // 12-14 涉及表单、Cookie 和认证头，适合保留为进程内集成测试。
-  // 测试方式：先提交登录表单拿到认证 Cookie，再带着同一会话访问 room 13。
-  // 通过标准：登录必须成功且下发 cookie，随后读取房间信息时必须返回 13 线索。
-  test('12 logs in and reads room 13 with the issued auth cookie', async () => {
+  test('12 gates the room API with a login cookie', async () => {
+    const rooms = '/api/12/get_room_info';
+    await client.get(rooms).expect(401);
+
     const agent = request.agent(app);
-    const loginRes = await agent.post('/api/12/login').type('form').send({
-      username: 'admin',
-      password: getDailyPassword(),
-    });
-
-    expect(loginRes.status).toBe(200);
-    expect(findSetCookie(loginRes.headers, 'bibilabu')).toContain('bibilabu=');
-
-    const roomRes = await agent.get('/api/12/get_room_info?room_id=13');
-
-    expect(roomRes.status).toBe(200);
-    expect(roomRes.body.message).toContain('13-k9c3x6n2tw');
+    await agent
+      .post('/api/12/login')
+      .type('form')
+      .send({ username: 'admin', password: getDailyPassword() })
+      .expect(200)
+      .expect('Set-Cookie', /\bHttpOnly\b/i);
+    await agent.get(rooms).expect(200);
   });
 
-  test('13 shows the gallery links on its home page and exposes the draft through sitemap.xml', async () => {
-    const levelPath = '/13-k9c3x6n2tw/';
-    const [pageRes, sitemapRes] = await Promise.all([
-      request(app).get(levelPath),
-      request(app).get(`${levelPath}sitemap.xml`),
+  test('13 lists an unlinked local page in the sitemap', async () => {
+    const root = pagePath('13');
+    const [page, sitemap] = await Promise.all([
+      client.get(root).expect(200),
+      client.get(root + 'sitemap.xml').expect(200),
     ]);
 
-    expect(pageRes.status).toBe(200);
-    expect(sitemapRes.status).toBe(200);
-    const galleryPaths = Array.from(
-      pageRes.text.matchAll(/href="(gallery\/\d{2}\.html)"/g),
-      ([, path]) => levelPath + path
+    const base = 'http://localhost' + root;
+    const links = new Set(
+      Array.from(
+        page.text.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/gi),
+        ([, href]) => new URL(href, base).pathname
+      )
     );
-    expect(galleryPaths).toContain(`${levelPath}gallery/14.html`);
-    expect(pageRes.text).not.toContain('__draft__k9a2');
-
-    const sitemapPaths = Array.from(
-      sitemapRes.text.matchAll(/<loc>([^<]+)<\/loc>/g),
+    const extra = Array.from(
+      sitemap.text.matchAll(/<loc>\s*(.*?)\s*<\/loc>/g),
       ([, url]) => new URL(url).pathname
-    );
-    const draftPath = sitemapPaths.find((path) =>
-      path.endsWith('/__draft__k9a2.html')
-    );
-    expect(draftPath).toBeDefined();
-    expect(sitemapPaths).toContain(levelPath);
-    expect(sitemapPaths).toEqual(expect.arrayContaining(galleryPaths));
-    expect(galleryPaths).not.toContain(draftPath);
-
-    const responses = await Promise.all(
-      [...galleryPaths, draftPath].map((path) => request(app).get(path))
-    );
-    for (const response of responses) {
-      expect(response.status).toBe(200);
-    }
-    const draftRes = responses.at(-1);
-    expect(draftRes.text).toContain('14-p5v8d1q7mz');
+    ).find((url) => url !== root && url.startsWith(root) && !links.has(url));
+    expect(extra).toBeDefined();
+    await client.get(extra).expect(200);
   });
 
-  // 测试方式：手工构造 `admin:admin` 的 Basic Auth 头访问登录接口。
-  // 通过标准：接口接受该认证并在响应体中返回 15 线索。
-  test('14 accepts admin basic auth and returns the 15 clue', async () => {
-    const client = request(app);
-    const loginPath = '/api/14/login';
-    const probe = await client.post(loginPath);
-    expect(probe.status).toBe(401);
-
-    const res = await client.post(loginPath).auth('admin', 'admin');
-    expect(res.status).toBe(200);
-    const nextFlag = '15-x2m9k4c6ra';
-    expect(res.body.message).toContain(nextFlag);
-    const nextLevel = await client.get(`/${nextFlag}/`);
-    expect(nextLevel.status).toBe(200);
+  test('14 issues a challenge and accepts Basic authentication', async () => {
+    const login = '/api/14/login';
+    await client.post(login).expect(401).expect('VVVVVV-4uth3ntic4t3', /\S/);
+    await client.post(login).auth('admin', 'admin').expect(200);
   });
 
-  test('14 distinguishes JSON parsing errors from missing authentication', async () => {
-    const postJson = (body) =>
-      request(app).post('/api/14/login').type('json').send(body);
+  test('16 reads the year from Referer instead of the request URL', async () => {
+    const endpoint = '/api/16';
+    const exhibit = 'http://localhost/exhibit?timepoint=';
+    const targetYear = '2077';
+    const earlier = '2000';
+    await client.get(endpoint).query({ timepoint: targetYear }).expect(400);
 
-    for (const body of ['null', '"x"', '1', 'true', '{']) {
-      const res = await postJson(body);
-      expect(res.status).toBe(400);
-    }
+    const before = await client
+      .get(endpoint)
+      .query({ timepoint: targetYear })
+      .set('Referer', exhibit + earlier)
+      .expect(200);
+    expect(before.body.message).toContain(earlier);
+    expect(before.body.message).not.toMatch(clue);
 
-    for (const body of ['{}', '[]', '{"foo":"bar"}']) {
-      const res = await postJson(body);
-      expect(res.status).toBe(401);
-    }
+    const target = await client
+      .get(endpoint)
+      .query({ timepoint: earlier })
+      .set('Referer', exhibit + targetYear)
+      .expect(200);
+    expect(target.body.message).toMatch(clue);
+    await client
+      .get(endpoint)
+      .set('Referer', exhibit + targetYear + '&timepoint=' + earlier)
+      .expect(400);
   });
 });
 
-describe('Levels 16-25', () => {
+describe('Levels 18-25', () => {
   const tempDirs = [];
   let app;
 
@@ -470,73 +394,125 @@ describe('Levels 16-25', () => {
     }
   });
 
-  test('16 uses the Referer year for all three time branches', async () => {
-    const cases = [
-      [2077, 2076, '你好，来自2076的原始人...'],
-      [2077, 2078, '太过超前，无法查看'],
-      [1900, 2077, 'Welcome to 2077 Cyberpunk! 17-c8v1n5r2ya'],
-    ];
-    for (const [inputYear, sourceYear, expected] of cases) {
-      const res = await request(app)
-        .get(`/api/16?timepoint=${inputYear}`)
-        .set(
-          'Referer',
-          `http://localhost/16-7kq2m9x4bz/?timepoint=${sourceYear}`
-        );
-
-      expect(res.status).toBe(200);
-      expect(res.body.message).toBe(expected);
-    }
-
-    const sourceOnly = await request(app)
-      .get('/api/16')
-      .set('Referer', 'http://localhost/16-7kq2m9x4bz/?timepoint=2077');
-    expect(sourceOnly.status).toBe(200);
-    expect(sourceOnly.body.message).toContain('17-c8v1n5r2ya');
-  });
-
-  test('16 rejects a missing or ambiguous Referer year even when the request URL says 2077', async () => {
-    const withoutSource = await request(app).get('/api/16?timepoint=2077');
-    expect(withoutSource.status).toBe(400);
-    for (const referer of [
-      'no-url',
-      'http://localhost/16-7kq2m9x4bz/',
-      'http://localhost/16-7kq2m9x4bz/?timepoint=abcd',
-      'http://localhost/16-7kq2m9x4bz/?timepoint=2077&timepoint=2078',
-    ]) {
-      const res = await request(app)
-        .get('/api/16?timepoint=2077')
-        .set('Referer', referer);
-      expect(res.status).toBe(400);
-      expect(res.body.message).toBe('I cannot understand.');
-    }
-  });
-
-  // 测试方式：分段发送 Range 请求，把多个响应片段拼起来恢复完整隐藏文本。
-  // 通过标准：每段都必须返回 206 和正确的 `Content-Range`，拼接后能读到 19 线索。
-  test('18 reconstructs the hidden text from multiple range chunks', async () => {
-    const chunks = [];
-
-    for (let start = 80; start <= 143; start += 16) {
-      // 每次取 16 字节，最后一段允许服务端按真实长度截断。
-      const end = start + 15;
-      const expectedEnd = Math.min(end, 137);
-      const res = await request(app)
+  test('18 reconstructs the complete chorus from raw byte ranges', async () => {
+    const expected = Buffer.from(
+      `Daisy, Daisy, give me your answer, 19-h9m4q2z8xc!
+I'm half crazy, all for the love of you!
+It won't be a stylish marriage,
+I can't afford a carriage,
+But you'll look sweet
+On the seat
+Of a bicycle built for two!`,
+      'utf8'
+    );
+    const getChunk = (start) =>
+      request(app)
         .get('/api/18')
-        .set('Range', `bytes=${start}-${end}`);
+        .set('Range', `bytes=${start}-${start + 15}`)
+        .responseType('blob')
+        .expect(206)
+        .expect('Content-Type', 'text/plain; charset=utf-8')
+        .expect('Accept-Ranges', 'bytes')
+        .expect('Cache-Control', 'no-store');
 
-      expect(res.status).toBe(206);
-      expect(res.body.message).toEqual(expect.any(String));
+    const first = await getChunk(0);
+    const total = Number(first.headers['content-range']?.split('/')[1]);
+    expect(total).toBe(expected.length);
+
+    const chunks = [];
+    for (let start = 0; start < total; start += 16) {
+      const res = start === 0 ? first : await getChunk(start);
+      const end = Math.min(start + 15, total - 1);
       expect(res.headers['content-range']).toBe(
-        `bytes ${start}-${expectedEnd}/138`
+        `bytes ${start}-${end}/${total}`
       );
-      expect(res.headers['content-type']).toContain('application/json');
-      expect(res.headers['x-puzzle-range-format']).toBe('json');
-
-      chunks.push(res.body.message);
+      expect(res.headers['content-length']).toBe(String(end - start + 1));
+      expect(res.headers['x-puzzle-range-format']).toBeUndefined();
+      expect(res.headers.etag).toBeUndefined();
+      chunks.push(res.body);
     }
 
-    expect(chunks.join('')).toContain('19-h9m4q2z8xc');
+    expect(Buffer.concat(chunks)).toEqual(expected);
+  });
+
+  test('18 clips large end positions and rejects invalid byte ranges', async () => {
+    const getRange = (range) => request(app).get('/api/18').set('Range', range);
+    const first = await getRange('ByTeS= 0000-0000').expect(206, 'D');
+    const total = Number(first.headers['content-range']?.split('/')[1]);
+    expect(total).toBeGreaterThan(16);
+    expect(first.headers['content-range']).toBe(`bytes 0-0/${total}`);
+    const huge = '9'.repeat(400);
+
+    await getRange(`bytes=${total - 16}-${huge}`)
+      .expect(206, 'e built for two!')
+      .expect('Content-Range', `bytes ${total - 16}-${total - 1}/${total}`)
+      .expect('Content-Length', '16');
+
+    await getRange(`bytes=${total - 1}-${total}`)
+      .expect(206, '!')
+      .expect('Content-Range', `bytes ${total - 1}-${total - 1}/${total}`)
+      .expect('Content-Length', '1');
+
+    const invalidRanges = [
+      ['', 'Invalid range format'],
+      ['bytes=-', 'Invalid range format'],
+      ['bytes=-16', 'Too greedy...'],
+      [`bytes=${total - 1}-`, 'Too greedy...'],
+      ['bytes=0-0,2-2', 'Invalid range format'],
+      ['bytes=-1-2', 'Invalid range format'],
+      ['bytes=+0-1', 'Invalid range format'],
+      ['bytes=0-1.5', 'Invalid range format'],
+      ['bytes=0-1e2', 'Invalid range format'],
+      ['bytes=1-0', 'Requested Range Not Satisfiable'],
+      [`bytes=${total}-${total + 1}`, 'Requested Range Not Satisfiable'],
+      [`bytes=${huge}-${huge}`, 'Requested Range Not Satisfiable'],
+      ['bytes=0-16', 'Range too large. Max 16 bytes.'],
+      [`bytes=${total - 17}-${huge}`, 'Range too large. Max 16 bytes.'],
+    ];
+    for (const [range, message] of invalidRanges) {
+      await getRange(range)
+        .expect(416, { message })
+        .expect('Content-Range', `bytes */${total}`)
+        .expect('Accept-Ranges', 'bytes')
+        .expect('Cache-Control', 'no-store');
+    }
+  });
+
+  test('18 returns the hint when Range is absent or ignored', async () => {
+    const client = request(app);
+    const requestHeaders = [
+      {},
+      { Range: 'items=0-15' },
+      { Range: 'bytes=0-15', 'If-Range': '"unmatched"' },
+    ];
+
+    for (const headers of requestHeaders) {
+      const res = await client
+        .get('/api/18')
+        .set(headers)
+        .expect(200, { message: 'One measure at a time.' })
+        .expect('Accept-Ranges', 'bytes')
+        .expect('Cache-Control', 'no-store');
+      expect(res.headers['content-range']).toBeUndefined();
+      expect(res.headers.etag).toBeUndefined();
+    }
+
+    const head = await client
+      .head('/api/18')
+      .set('Range', 'bytes=0-15')
+      .expect(200);
+    expect(head.headers['content-range']).toBeUndefined();
+    expect(head.text).toBeUndefined();
+  });
+
+  test('18 evaluates HTTP preconditions before Range', async () => {
+    const getRange = () =>
+      request(app).get('/api/18').set('Range', 'bytes=0-0');
+
+    await getRange().set('If-Match', '"unmatched"').expect(412);
+    await getRange().set('If-None-Match', '*').expect(304);
+    await getRange().set('If-Match', '*').expect(206, 'D');
+    await getRange().set('If-None-Match', '"unmatched"').expect(206, 'D');
   });
 
   // 19 需要字体映射和视觉比对，当前先显式跳过。

@@ -1,85 +1,102 @@
 /**
  * 构件：第 18 关 Range 分段读取路由
  * 作用：限制单次 Range 读取范围，引导玩家分段拼接完整文本线索。
- * 数据结构：使用 FULL_TEXT 字符串保存完整内容，MAX_RANGE_SIZE 控制分段宽度。
+ * 数据结构：使用 FULL_TEXT 保存 UTF-8 原始字节，MAX_RANGE_SIZE 控制分段宽度。
  * 控制：由 Express 应用装配模块挂载到 /api/18。
  */
 const express = require('express');
 const router = express.Router();
 
-// 信息全文，包含 flag
-const FULL_TEXT =
-  'Iamalonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglongbreaddonoteat19-h9m4q2z8xcpleasepleasepleasepleasepleaseplease';
-
-// 一次性请求的最大 range 宽度
+// Harry Dacre《Daisy Bell》的副歌，将 do 替换为下一关的 flag。
+const FULL_TEXT = Buffer.from(
+  [
+    'Daisy, Daisy, give me your answer, 19-h9m4q2z8xc!',
+    "I'm half crazy, all for the love of you!",
+    "It won't be a stylish marriage,",
+    "I can't afford a carriage,",
+    "But you'll look sweet",
+    'On the seat',
+    'Of a bicycle built for two!',
+  ].join('\n'),
+  'utf8'
+);
 const MAX_RANGE_SIZE = 16;
 
+function sendMessage(res, status, message) {
+  const body = Buffer.from(JSON.stringify({ message }), 'utf8');
+  return res
+    .status(status)
+    .set({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': String(body.length),
+    })
+    .end(body);
+}
+
+function rejectRange(res, message) {
+  res.set('Content-Range', `bytes */${FULL_TEXT.length}`);
+  return sendMessage(res, 416, message);
+}
+
 router.get('/', (req, res) => {
-  const total = FULL_TEXT.length;
-  res.set('Accept-Ranges', 'bytes');
+  res.set({
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+  });
 
-  const range = req.headers.range;
-  if (!range) {
-    return res.status(200).json({
-      message: "What's the dog doing? :P",
-    });
+  // 此资源存在，但没有 ETag 或 Last-Modified 可供匹配。
+  const ifMatch = req.get('If-Match');
+  if (ifMatch !== undefined && ifMatch !== '*') {
+    return res.status(412).end();
+  }
+  if (req.get('If-None-Match') === '*') {
+    return res.status(304).end();
   }
 
-  const match = range.match(/^bytes=(\d*)-(\d*)$/);
-  if (!match) {
-    return res.status(416).json({
-      message: 'Invalid range format',
-    });
-  }
-
-  const [, startStr, endStr] = match;
-
-  if (startStr === '' && endStr === '') {
-    return res.status(416).json({
-      message: 'Invalid range format',
-    });
-  }
-
-  // 禁止 suffix range / open-ended range
-  if (startStr === '' || endStr === '') {
-    return res.status(416).json({
-      message: 'Too greedy...',
-    });
-  }
-
-  let start = parseInt(startStr, 10);
-  let end = parseInt(endStr, 10);
-
+  const range = req.get('Range');
+  const [, unit, spec] =
+    /^([\w!#$%&'*+.^\x60|~-]+)=[ \t]*(.*)$/.exec(range ?? '') ?? [];
   if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    start < 0 ||
-    end < start ||
-    start >= total
+    req.method !== 'GET' ||
+    range === undefined ||
+    req.get('If-Range') !== undefined ||
+    (unit && unit.toLowerCase() !== 'bytes')
   ) {
-    return res.status(416).json({
-      message: 'Requested Range Not Satisfiable',
-    });
+    return sendMessage(res, 200, 'One measure at a time.');
   }
 
-  end = Math.min(end, total - 1);
+  const [, first, last] = /^(\d*)-(\d*)$/.exec(spec ?? '') ?? [];
+  if (!first && !last) {
+    return rejectRange(res, 'Invalid range format');
+  }
+  if (!first || !last) {
+    return rejectRange(res, 'Too greedy...');
+  }
 
+  const total = FULL_TEXT.length;
+  const totalBytes = BigInt(total);
+  const firstPos = BigInt(first);
+  const lastPos = BigInt(last);
+  if (firstPos >= totalBytes || lastPos < firstPos) {
+    return rejectRange(res, 'Requested Range Not Satisfiable');
+  }
+
+  // 截到文本末尾后，偏移量才转换为 Number，避免大整数精度丢失。
+  const start = Number(firstPos);
+  const end = lastPos >= totalBytes ? total - 1 : Number(lastPos);
   const length = end - start + 1;
   if (length > MAX_RANGE_SIZE) {
-    return res.status(416).json({
-      message: `Range too large. Max ${MAX_RANGE_SIZE} chars.`,
-    });
+    return rejectRange(res, `Range too large. Max ${MAX_RANGE_SIZE} bytes.`);
   }
 
-  const chunk = FULL_TEXT.substring(start, end + 1);
-
-  res.set('Content-Range', `bytes ${start}-${end}/${total}`);
-  res.set('Content-Type', 'application/json; charset=utf-8');
-  res.set('X-Puzzle-Range-Format', 'json');
-
-  return res.status(206).json({
-    message: chunk,
-  });
+  return res
+    .status(206)
+    .set({
+      'Content-Range': `bytes ${start}-${end}/${total}`,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': String(length),
+    })
+    .end(FULL_TEXT.subarray(start, end + 1));
 });
 
 module.exports = router;

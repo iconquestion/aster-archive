@@ -269,6 +269,30 @@ X-Archive-Next: 05-x1p8z3n6kf
 
 4. 点击「浪漫排序」。照片按浪漫数字 `0–9` 排列后，底部会把初始浪漫值对应的字符拼成 `11-oc6wv32srf`，并标为正确。用这个 flag 打开下一关。
 
+### PoC
+
+在第 10 关页面的控制台运行。脚本枚举公共余数，并按计算得到的数字排列照片字符。
+
+```js
+const photoIds = Array.from(
+  document.querySelectorAll('#photos > article'),
+  ({ id }) => id
+);
+
+for (let remainder = 0; remainder < 11; remainder++) {
+  const digits = photoIds.map(
+    (id) => (remainder + 11 - (id.charCodeAt(0) % 11)) % 11
+  );
+  if (digits.includes(10) || new Set(digits).size !== photoIds.length) continue;
+
+  const ordered = [];
+  photoIds.forEach((id, index) => {
+    ordered[digits[index]] = id;
+  });
+  console.log('11-' + ordered.join(''));
+}
+```
+
 ### 答案
 
 `11-oc6wv32srf`
@@ -378,6 +402,24 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    }
    ```
 
+### PoC
+
+在第 12 关页面的控制台运行，输入已知有效的当日口令。浏览器会在登录后自动携带 Cookie 查询房间。
+
+```js
+const password = prompt('输入已知有效的当日口令');
+if (!/^\d{4}$/.test(password ?? '')) throw new Error('请输入四位数字');
+
+const login = await fetch('/api/12/login', {
+  method: 'POST',
+  body: new URLSearchParams({ username: 'admin', password }),
+});
+if (!login.ok) throw new Error(`登录失败：HTTP ${login.status}`);
+
+const room = await fetch('/api/12/get_room_info?room_id=13');
+console.log((await room.json()).message);
+```
+
 ### 答案
 
 `13-k9c3x6n2tw`
@@ -427,6 +469,15 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 1. 打开开发者工具的网络面板，点击「查看门禁响应」，从 `POST /api/14/login` 的 `401` 响应里检查响应头。
 2. `VVVVVV-4uth3ntic4t3: 84s1c r34lm="zako zako"` 对应 `WWW-Authenticate: Basic realm="zako zako"`，指向 HTTP Basic 认证。
 3. 按关卡规则完成认证，从成功响应的 `message` 中读取第 15 关入口。 [门禁路由](../../src/levels/14.js)
+
+### PoC
+
+对本地服务发出两次 POST。第一条显示门禁提示头，第二条会提示为 `admin` 输入已知有效的密码，并显示认证结果。Windows PowerShell 中可用 `curl.exe`。
+
+```sh
+curl -i -X POST http://localhost:8080/api/14/login
+curl -i -X POST --user admin http://localhost:8080/api/14/login
+```
 
 ### 答案
 
@@ -492,6 +543,23 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 7. 到达本张迷宫的出口后，响应的 `win` 为 `true`，附带这一张的完整 `maze` 和 `flag`。点击「进入下一张迷宫」后，页面会在同一连接用收到的 flag 发送 `next` 请求。
 8. 第三张通关后，响应的 `complete` 为 `true`，页面会给出第 16 关入口。
 
+### PoC
+
+在第 15 关页面的控制台运行，建立独立的连接并打印每条响应。
+
+```js
+const endpoint = new URL('/api/15/challenge', location.origin);
+endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const maze = new WebSocket(endpoint);
+const sendMaze = (action, fields = {}) =>
+  maze.send(JSON.stringify({ action, ...fields }));
+
+maze.addEventListener('message', ({ data }) => console.log(JSON.parse(data)));
+maze.addEventListener('open', () => sendMaze('init'), { once: true });
+```
+
+看到 `view` 后，选一个相邻的通路，再运行 `sendMaze('move', { direction: 'down' })`，按实际方向改写 `down`。收到当前阶段的 `flag` 后，在同一连接用 `sendMaze('next', { flag: '收到的 flag' })` 继续。
+
 ### 答案
 
 `16-7kq2m9x4bz`
@@ -511,6 +579,20 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 1. 在输入框里查询不同年份，对照 Network 中的请求 URL 与 `Referer`。
 2. 早于 2077 时，问候会回显来源年份，如「你好，来自2026的原始人...」。对照输入值，再在关卡页面用 `fetch` 的 `referrer` 指定 `?timepoint=2077`。较晚的来源年份会收到「太过超前，无法查看」。
 3. 来源年份恰好为 2077 时，响应会显示 `Welcome to 2077 Cyberpunk!` 和下一关旗标。
+
+### PoC
+
+在第 16 关页面的控制台运行。两个年份故意不同，响应由来源 URL 中的 `2077` 决定。
+
+```js
+const source = new URL(location.pathname, location.origin);
+source.searchParams.set('timepoint', '2077');
+const exhibit = await fetch('/api/16?timepoint=2000', {
+  referrer: source.href,
+  referrerPolicy: 'same-origin',
+});
+console.log((await exhibit.json()).message);
+```
 
 ### 答案
 
@@ -556,6 +638,14 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    愿上帝保佑我们渡过这次......我们终会重逢......致我最爱的 18-p3t7w0j6kd
    ```
 
+### PoC
+
+请求本地 HTTP 入口，在正文和结束分块之后查看 `X-Never-Be-Apart`。Windows PowerShell 中可用 `curl.exe`。
+
+```sh
+curl --http1.1 -i --raw -H "Connection: TE" -H "TE: trailers" http://localhost:8080/api/17
+```
+
 ### 答案
 
 `18-p3t7w0j6kd`
@@ -568,63 +658,51 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 
 ### 实现方式
 
-不带 `Range` 请求头时，接口只会返回一句提示；而一旦使用 `Range`，就可以按字节范围分段读取隐藏内容。
+`GET /api/18` 通过 `Accept-Ranges: bytes` 告知玩家可以分段读取。隐藏内容是 Harry Dacre 的《Daisy Bell》副歌。 [早期出版乐谱](<https://en.wikisource.org/wiki/Page:Daisy_Bell_(IA_daisybell00harr).pdf/5>)
 
 ### 解题步骤
 
-1. 先直接请求 `/api/18`。
-
-   ```json
-   { "message": "What's the dog doing? :P" }
-   ```
-
-2. 再观察响应头。
-
-   ```http
-   Accept-Ranges: bytes
-   ```
-
-   这说明接口支持按字节范围读取隐藏内容。
-
-3. 尝试读取一段。
-
-   如果读取的一段长度过大，则后端会提示：
-
-   ```json
-   { "message": "Too greedy..." }
-   ```
-
-   那么我们每次只能取一小段，所以需要分片请求。
-
-4. 继续尝试读取，直到读取到有效信息。
+1. 直接请求下面的接口，查看 `200` 响应的提示和 `Accept-Ranges` 响应头。
 
    ```http
    GET /api/18 HTTP/1.1
    Host: www.iconquestion.com
-   Range: bytes=80-95
    ```
-
-   响应：
 
    ```json
-   { "message": "ddonoteat19-h9m4" }
+   { "message": "One measure at a time." }
    ```
 
-5. 再继续请求下一段。
+2. 带上 `Range: bytes=0-15`，读取前 16 字节。响应状态为 `206`，正文是纯文本 `Daisy, Daisy, gi`。从 `Content-Range: bytes 0-15/总长度` 读取斜线后的总长度。也可以从 `416` 的 `Content-Range: bytes */总长度` 得到这个值。
 
-   ```http
-   Range: bytes=96-111
-   ```
+3. 依次请求 `bytes=16-31`、`bytes=32-47` 等范围，直到 `Content-Range` 的终点等于总长度减一。起点和终点都计入长度。最后一段可按 16 字节发起请求，服务会把超出的终点截到末尾。本关要求每次写明一个范围的起点和终点，实际长度最多 16 字节。
 
-   响应：
+4. 按字节偏移顺序拼接每段的原始正文，保留空格和换行。副歌中 `give me your answer,` 后的词已替换为下一关 flag。
 
-   ```json
-   { "message": "q2z8xcpleaseplea" }
-   ```
+### PoC
 
-6. 把两段中的有效内容拼起来。
+在第 18 关页面的控制台运行。从 `Content-Range` 读取全文长度，先拼接响应字节，再一次性按 UTF-8 解码。
 
-   `19-h9m4q2z8xc`
+```js
+const bytes = [];
+let total;
+for (let start = 0; total === undefined || start < total; start += 16) {
+  const response = await fetch('/api/18', {
+    headers: { Range: `bytes=${start}-${start + 15}` },
+  });
+  const range = /^bytes \d+-\d+\/(\d+)$/.exec(
+    response.headers.get('Content-Range')
+  );
+  if (response.status !== 206 || !range) {
+    throw new Error(`分片读取失败：HTTP ${response.status}`);
+  }
+
+  total = Number(range[1]);
+  bytes.push(...new Uint8Array(await response.arrayBuffer()));
+}
+
+console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
+```
 
 ### 答案
 
@@ -659,6 +737,17 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    ```
 
    题面里的 `Hint: Attention is all you need.` 指的就是要仔细观察页面显示和源码文本之间的差异。
+
+### PoC
+
+展开诗集后，在页面控制台运行。原段落保留题目字体，其下另显示一份等宽字体的原文，便于逐字对照。
+
+```js
+const rendered = document.querySelector('.elegant article p:last-child');
+const sourceText = rendered.cloneNode(true);
+sourceText.style.fontFamily = 'monospace';
+rendered.after(sourceText);
+```
 
 ### 答案
 
@@ -760,6 +849,33 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    ```
 
 4. 从脚本内容中提取下一关路径 `22-j4l4a7u8n2`。
+
+### PoC
+
+启动本地服务后，将下面的脚本保存为 `poc-21.cjs`，从仓库根目录运行 `node poc-21.cjs`。证书路径按本地 `TLS_CERT_PATH` 填写，生成有效的 `localhost` 证书可参考本地运行说明。脚本打印 `103` 的 `Link` 和最终状态，再读取脚本资源。 [本地运行](../../README.md#本地运行)
+
+```js
+const { readFileSync } = require('node:fs');
+const { connect } = require('node:http2');
+
+const session = connect('https://localhost:9443', {
+  ca: readFileSync('config/.env.tls.local/cert.pem'),
+});
+const run = session.request({ ':path': '/api/21' });
+run.on('headers', ({ ':status': status, link }) => {
+  if (status === 103) console.log(status, link);
+});
+run.on('response', ({ ':status': status }) => console.log(status));
+run.on('end', () => {
+  const script = session.request({ ':path': '/api/analytics.js' });
+  script.setEncoding('utf8');
+  script.on('data', (text) => process.stdout.write(text));
+  script.on('end', () => session.close());
+  script.end();
+});
+run.resume();
+run.end();
+```
 
 ### 答案
 
@@ -979,6 +1095,15 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
      "modified_at": "2026-04-07T12:34:56.000Z"
    }
    ```
+
+### PoC
+
+按上面的步骤触发一次离线提交后，在第 25 关页面的控制台运行。输出来自浏览器中保存的快照。
+
+```js
+const saved = localStorage.getItem('level-25-terminal-snapshot');
+console.log(saved ? JSON.parse(saved).snapshot_id : '尚未保存离线快照');
+```
 
 ### 答案
 
