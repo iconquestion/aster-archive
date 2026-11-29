@@ -34,6 +34,9 @@
 
 按 README 配好 `config/.env` 和 TLS 文件后，在仓库根目录运行 `npm test`。只验证协议时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js`。
 
+- 面向 `main` 的 PR 更新和 `main` 上的推送都会自动运行格式检查、lint 和测试，纯文档改动也会触发。
+- 变更须通过 PR 合入 `main`。合并前，PR 分支须与最新 `main` 保持同步，并通过汇总三项结果的 `ci-gate` 检查。
+
 Windows 下，若从非系统盘运行时因 `/tmp` 会话目录权限导致测试启动失败，可切到系统盘，用绝对路径指定 Jest 入口和 `--config`。
 
 | 测试                 | 覆盖                                                                                                                                                                                                                               |
