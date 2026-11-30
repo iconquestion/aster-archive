@@ -11,7 +11,6 @@ const {
   getTestRuntime,
 } = require('../helpers/createTestApp');
 const level18Router = require('../../src/levels/18');
-const level20Router = require('../../src/levels/20');
 const level22Router = require('../../src/levels/22');
 const {
   createLevel25Router,
@@ -40,7 +39,6 @@ function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
   });
   app.use(express.static(publicDir));
   app.use('/api/18', level18Router);
-  app.use('/api/20', level20Router);
   app.use('/api/22', level22Router);
   app.use('/api/25', createLevel25Router(level25Options));
   app.use('/api/26', createLevel26Router(level26Options));
@@ -515,33 +513,41 @@ Of a bicycle built for two!`,
     await getRange().set('If-None-Match', '"unmatched"').expect(206, 'D');
   });
 
-  // 19 需要字体映射和视觉比对，当前先显式跳过。
-  test.skip('19 skips the font mapping / visual comparison challenge', () => {});
+  test('19 serves its webfonts and provides reference letters for the next entrance', async () => {
+    const client = request(app);
+    const page = await client.get('/19-h9m4q2z8xc/').expect(200);
+    const fontUrls = Array.from(
+      page.text.matchAll(/url\('([^']+)'\) format\('woff2'\)/g),
+      (match) => match[1]
+    );
+    expect(new Set(fontUrls).size).toBe(2);
+    await Promise.all(
+      fontUrls.map(async (fontUrl) => {
+        const font = await client
+          .get(fontUrl)
+          .responseType('blob')
+          .expect(200)
+          .expect('Content-Type', 'font/woff2');
+        expect(font.body.toString('ascii', 0, 4)).toBe('wOF2');
+      })
+    );
 
-  // 测试方式：同一个接口分别验证“答案正确”与“缺少输入”两条主分支。
-  // 通过标准：正确答案时返回命中信息和 exact=10；空输入时返回 400 和明确报错。
-  test('20 validates both the correct guess flow and empty input handling', async () => {
-    const correctRes = await sendCsrfRequest({
-      app,
-      method: 'post',
-      url: '/api/20',
-      body: { guess: 't8d0v9c2c4' },
-    });
+    const reference = page.text
+      .match(/<div class="poem-reference">([\s\S]*?)<\/div>/)?.[1]
+      .replace(/<[^>]+>/g, '');
+    expect(reference).toBeDefined();
+    const clue = page.text.match(
+      /<span class="poem-clue">([^<]+)<\/span>/
+    )?.[1];
+    expect(clue).toMatch(/^[a-z]{4}-20-[a-z0-9]{10}$/);
 
-    expect(correctRes.status).toBe(200);
-    expect(correctRes.body.isCorrect).toBe(true);
-    expect(correctRes.body.exact).toBe(10);
-    expect(correctRes.body.message).toContain('t8d0v9c2c4');
-
-    const emptyRes = await sendCsrfRequest({
-      app,
-      method: 'post',
-      url: '/api/20',
-      body: {},
-    });
-
-    expect(emptyRes.status).toBe(400);
-    expect(emptyRes.body.message).toBe('请输入要猜测的 flag。');
+    const nextLevel = '20-x2k8t5m9qw';
+    const requiredLetters = new Set(`flag-${nextLevel}`.match(/[a-z]/g));
+    expect(
+      [...requiredLetters].filter((letter) => !reference.includes(letter))
+    ).toEqual([]);
+    expect(page.text).not.toContain(nextLevel);
+    await client.get(`/${nextLevel}/`).expect(200);
   });
 
   // 21 依赖 HTTP/2 Early Hints 场景，当前测试环境暂不覆盖，先显式跳过。

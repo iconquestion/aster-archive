@@ -28,7 +28,6 @@
 | `POST /api/14/login`        | `Authorization` 中按本关规则提供 Basic Auth 凭据                | `200`，`message` 含第 15 关线索。页面的门禁测试请求及其他认证失败请求返回 `401`，并带混淆的认证提示头。                                                         |
 | `GET /api/16`               | `Referer` URL 中单个四位 `timepoint`                            | 来源缺失或格式无效返回 `400`。早于 2077 时在问候里回显来源年份，晚于 2077 返回「太过超前，无法查看」，等于 2077 时给出第 17 关线索。请求 URL 的年份不参与判定。 |
 | `GET /api/18`               | 可选请求头 `Range: bytes=start-end`                             | `200` 返回提示，`206` 返回歌词的原始字节，`416` 返回范围错误。详见下文。                                                                                        |
-| `POST /api/20`              | JSON 字段 `guess: string`                                       | 缺失时返回 `400`。正常返回 `200`，JSON 含 `message`、`exact`、`partial`、`isCorrect`。猜中时 `isCorrect` 为 `true` 并提供下一关线索。                           |
 | `GET /api/22`               | 请求头 `Accept-Language`                                        | `200` 和 `message`。首选语言标签包含 `en` 时返回带第 23 关线索的英文文案，其余返回中文文案。                                                                    |
 
 ### 第 18 关 · 字节范围
@@ -63,6 +62,22 @@
 - 独立服务对未知路径返回 `404`，对不允许的方法返回 `405`，未处理异常返回 `500`。
 
 ## 会话与存档
+
+### 第 20 关 · Wordle
+
+浏览器通过 `wordle_game` Cookie 持有游戏状态。Cookie 使用 `Path=/api/20`、`HttpOnly` 和 `SameSite=Lax`，到期时间与 JWT 的 `exp` 一致。直连 HTTPS 或代理通过 `X-Forwarded-Proto` 标明 HTTPS 时添加 `Secure`。HS256 JWT 包含 128 位随机 `game_id`（32 位十六进制字符串）、已用次数 `attempts` 和到期时间 `exp`（Unix 秒）。服务端使用独立密钥计算 `HMAC-SHA256(game_id)`，确定性派生由十个大写英文字母组成的答案，允许字母重复。
+
+| 接口                 | JSON 输入       | `200` 响应与状态变化                                                                                                                                                                              |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/20/init`  | 无              | 生成新 `game_id`，通过 `Set-Cookie` 写入 `attempts=0` 的 JWT，返回 `status: "active"` 和 `remainingAttempts: 6`。                                                                                 |
+| `POST /api/20/reset` | 无              | 与 Init 相同，签发独立的新游戏令牌。                                                                                                                                                              |
+| `POST /api/20/guess` | `guess: string` | 校验 Cookie 中的 JWT，返回 `feedback`、`exact`、`partial`、`remainingAttempts` 和 `status`。通过 `Set-Cookie` 更新 JWT，`attempts` 加一，`exp` 保持开局时的值。猜中时附带 `flag` 和 `nextLevel`。 |
+
+- `guess` 必须为十个 ASCII 英文字母，计分时统一转为大写。`feedback` 按位置返回 `exact`、`partial` 或 `absent`。优先计算位置命中，再按剩余频次分配错位命中。浏览器随 Guess 自动发送 Cookie，页面用 `remainingAttempts` 和 `status` 显示剩余机会和解密状态。猜中或用完六次后，页面结束当前局。
+- 每份有效令牌在到期前按其中的次数独立处理。并发请求、之后签发的令牌、猜中和 Reset 都不会改变已签发令牌的含义。六次上限沿令牌推进，服务端无每局消费记录。
+- 缺失、无效或过期的令牌返回 `401 invalid_game_token`，用完次数的令牌返回 `409 round_finished`，猜测格式错误返回 `400 invalid_guess`，密钥配置不可用时返回 `503 game_unavailable`。错误响应通过 `code` 表示原因，页面负责显示文字。游戏 API 使用 `Cache-Control: no-store`。
+
+### 第 25、26 关 · 文件会话
 
 第 25、26 关的系统签发会话标识是 32 位十六进制字符串，Cookie 为 `HttpOnly`、`SameSite=Lax`。服务端校验标识后，将每个会话映射到服务端受控目录内独立、可读的 JSON 文件。有效会话重复访问时复用原状态。文件缺失、损坏或过期时，按关卡规则返回错误或建立新会话，各玩家状态必须隔离。
 
@@ -108,4 +123,4 @@
 - **请求方法。** 普通关卡缺少统一的 `405` 处理，部分不受支持的方法会落到默认的 `404`。 [应用装配](../src/app.js)
 - **配置冲突。** 契约要求在启动阶段显式失败。目前监听端口冲突由服务记录错误，其他监听器可以继续运行。 [监听服务](../src/createServers.js)
 - **第 17 关 HTTPS。** 契约要求玩家通过 HTTPS 访问。当前普通 HTTP 和 HTTPS 监听器共用带有该路由的 Express 应用，部署入口的访问方式仍需核对。 [监听服务](../src/createServers.js)
-- **第 20、25 关字段类型。** 部分契约规定的字符串字段在实现中先转成字符串，再检查是否为空。 [猜测接口](../src/levels/20.js) · [终端接口](../src/levels/25.js)
+- **第 25 关字段类型。** 部分契约规定的字符串字段在实现中先转成字符串，再检查是否为空。 [终端接口](../src/levels/25.js)

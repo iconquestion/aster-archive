@@ -25,6 +25,7 @@ function main({
   const { app, level15 } = createApp({
     appOrigin: config.appOrigin,
     logger,
+    wordle: config.wordle,
   });
   const servers = createServers({
     app,

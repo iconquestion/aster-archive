@@ -8,6 +8,10 @@ const path = require('path');
 const fs = require('fs');
 const dotenv = require('dotenv');
 
+const wordleDefaults = {
+  ttlSeconds: 900,
+};
+
 // 配置读取与校验。
 // 仅处理环境变量和通用的路径存在性校验，不承担应用装配职责。
 function requireEnv(name) {
@@ -67,6 +71,17 @@ function optionalEnv(name, defaultValue) {
   return value.trim();
 }
 
+function optionalPositiveIntegerEnv(name, defaultValue) {
+  const value = optionalEnv(name, String(defaultValue));
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || parsed < 1 || parsed > 2_147_483_647) {
+    throw new Error(
+      `Environment variable ${name} must be a positive 32-bit integer`
+    );
+  }
+  return parsed;
+}
+
 function optionalBooleanEnv(name, defaultValue) {
   const value = process.env[name];
 
@@ -120,6 +135,14 @@ function loadConfig() {
       'LOG_ROTATE_ZIPPED_ARCHIVE',
       true
     ),
+    wordle: {
+      jwtSecret: optionalEnv('WORDLE_JWT_SECRET', ''),
+      answerSecret: optionalEnv('WORDLE_ANSWER_SECRET', ''),
+      ttlSeconds: optionalPositiveIntegerEnv(
+        'WORDLE_TOKEN_TTL_SECONDS',
+        wordleDefaults.ttlSeconds
+      ),
+    },
   };
 
   return config;
@@ -133,4 +156,5 @@ module.exports = {
   requireExistingPath,
   optionalEnv,
   optionalBooleanEnv,
+  wordleDefaults,
 };
