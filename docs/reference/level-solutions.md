@@ -716,37 +716,38 @@ console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
 
 ### 实现方式
 
-页面引用了一套自定义字体，而正文又选用了公开可查的诗歌文本，因此这一关真正要做的是把页面显示效果和原文逐字符对照。
+诗文、诗末题记和线索串使用基于 IM Fell English Regular 制作的 `/fonts/level-19/roman.woff2`。字体替换小写字母对应的字形。题记与诗文一起提供解题所需的全部字母对照。落款的 `Your dearest` 使用配套斜体。
 
 ### 解题步骤
 
-1. 打开这一关的页面源码并查看正文末尾。
-
-   ```html
-   <p>Your dearest zjqo-20-h2w8s5d9yg.</p>
-   ```
-
-   这一关不能只看源码，还要把"源码中的明文诗句"和"页面上使用 `/fonts/19.ttf` 后的实际显示效果"逐字符对照起来。
-
-   由于整首诗原文是公开文本，只要观察几组对应字符，就能推出这套字体做的是"字符替换"。
-
-2. 将 `Your dearest` 后面那串字符按同样规则逆映射。
+1. 展开诗册，打开页面源码，把诗文和题记与页面上的字形逐字对照。把每组对应关系记成「看到的字母 → 源码里的字母」。
+2. 从诗末题记 `A keepsake for a quiet evening.` 补上 `y → q`，所需的其余字母可从诗句中找齐。
+3. 从源码读取 `Your dearest` 后的 `zjqo-20-h2w8s5d9yg`，按这张反查表逐字换回。数字和连字符照录。
 
    ```txt
    flag-20-x2k8t5m9qw
    ```
 
-   题面里的 `Hint: Attention is all you need.` 指的就是要仔细观察页面显示和源码文本之间的差异。
-
 ### PoC
 
-展开诗集后，在页面控制台运行。原段落保留题目字体，其下另显示一份等宽字体的原文，便于逐字对照。
+展开诗册后，在页面控制台运行。每段下面会显示一份等宽字体的源码文字，控制台会打印用于反查的落款串。
 
 ```js
-const rendered = document.querySelector('.elegant article p:last-child');
-const sourceText = rendered.cloneNode(true);
-sourceText.style.fontFamily = 'monospace';
-rendered.after(sourceText);
+{
+  document
+    .querySelectorAll('[data-source-copy]')
+    .forEach((copy) => copy.remove());
+
+  for (const printed of document.querySelectorAll('.poem-reference > p')) {
+    const source = printed.cloneNode(true);
+    source.removeAttribute('class');
+    source.dataset.sourceCopy = '';
+    source.style.fontFamily = 'monospace';
+    printed.after(source);
+  }
+
+  console.log(document.querySelector('.poem-clue').textContent);
+}
 ```
 
 ### 答案
