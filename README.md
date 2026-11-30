@@ -16,6 +16,8 @@ Aster Archive 是一个 Web 闯关游戏，风格接近小型 WebCTF。你需要
 2. 首次运行时，将 `config/.env.example` 复制为 `config/.env`，填入 `TLS_KEY_PATH` 和 `TLS_CERT_PATH`。
 3. 运行 `npm start`，打开 [http://localhost:8080/](http://localhost:8080/)。
 
+游玩第 20 关前，分别运行两次 `openssl rand -hex 32`，将结果填入 `config/.env` 的 `WORDLE_JWT_SECRET` 和 `WORDLE_ANSWER_SECRET`。
+
 第 17、21 关的页面仍会请求线上服务。
 
 <details>

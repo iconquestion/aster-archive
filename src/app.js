@@ -9,10 +9,11 @@ const cookieParser = require('cookie-parser');
 const path = require('path');
 const serveIndex = require('serve-index');
 const { requireExistingPath } = require('./config');
+const { createLevel20Router } = require('./levels/20');
 
 // Express 应用装配。
 // 这里只负责中间件、静态资源和常规路由，不直接启动监听端口。
-function createApp({ appOrigin, logger }) {
+function createApp({ appOrigin, logger, wordle }) {
   const app = express();
   // 这些资源路径是项目实现的一部分，不属于外部环境配置。
   const level08Dir = requireExistingPath(
@@ -88,7 +89,7 @@ function createApp({ appOrigin, logger }) {
   app.use('/api/16', require('./levels/16'));
   app.use('/api/17', require('./levels/17'));
   app.use('/api/18', require('./levels/18'));
-  app.use('/api/20', require('./levels/20'));
+  app.use('/api/20', createLevel20Router(wordle));
   app.use('/api/22', require('./levels/22'));
   app.use('/api/25', require('./levels/25'));
   app.use('/api/26', require('./levels/26'));

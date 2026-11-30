@@ -3,66 +3,261 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>20 - Guess Guess Guess</title>
+    <link rel="stylesheet" href="/bootstrap/dist/css/bootstrap.css" />
+    <link rel="stylesheet" href="/css/challenge-theme.css" />
+    <title>20 - Mission: Impossible</title>
     <style>
+      #start_game {
+        justify-self: stretch;
+      }
+
+      @media (min-width: 576px) {
+        #start_game {
+          justify-self: start;
+        }
+      }
+
       #guess_input {
         font-family: 'Courier New', Courier, monospace;
+        text-transform: uppercase;
+      }
+
+      #guess_history > li {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
       }
     </style>
   </head>
 
-  <body>
-    <div>
-      <h1>20 - Guess Guess Guess</h1>
-      <p>来猜猜看下一关的Flag吧!</p>
-      <p>怎么样是不是很简单呢 :D</p>
-      <input
-        type="text"
-        id="guess_input"
-        placeholder="请输入你的猜测(1-10个字符)"
-        minlength="1"
-        maxlength="10"
-      />
-      <button id="submit">猜猜看！</button>
-      <p id="result_show"></p>
-      <details>
-        <summary>Hint</summary>
-        <p>小写字母+数字 only</p>
-        <p>如有余力可以按Wordle来做</p>
-        <p>暴力美学也未尝不可</p>
-      </details>
-    </div>
-    <script src="/js/get_json_response.js"></script>
+  <body class="challenge-page">
+    <main class="page-shell container py-5">
+      <div class="row justify-content-center">
+        <div class="col-12 col-lg-9 col-xl-8">
+          <section class="card puzzle-card shadow-sm">
+            <div class="card-body p-4 p-md-5 puzzle-copy">
+              <h1 class="display-6 fw-bold mb-3">20 - Mission: Impossible</h1>
+              <p class="text-secondary mb-2">
+                就在你准备离开音乐厅时，出口的门被意外锁住了。
+              </p>
+              <p class="text-secondary mb-2">
+                你发现旁边的墙上有一个小小的密码锁，似乎需要输入 10
+                个英文字母组成的密码。
+              </p>
+              <p class="text-secondary mb-2">
+                但密码锁似乎有特殊的限制，猜错 6 次就会锁定。
+              </p>
+              <p class="text-secondary mb-2">
+                你很快发现，只要拔掉再接入密码锁的电源，密码锁就会重启并生成一个新的密码。
+              </p>
+              <p class="text-secondary mb-0">
+                尝试完成这项不可能的任务，拿到离开这里的线索吧！
+              </p>
+
+              <div class="action-stack mt-4">
+                <button id="start_game" type="button" class="btn btn-primary">
+                  开始任务
+                </button>
+                <form id="guess_form" class="row g-2" hidden>
+                  <div class="col-12 col-sm">
+                    <input
+                      type="text"
+                      id="guess_input"
+                      class="form-control"
+                      aria-label="你的猜测"
+                      placeholder="请输入密码"
+                      autocomplete="off"
+                      autocapitalize="characters"
+                      spellcheck="false"
+                      pattern="[A-Za-z]{10}"
+                      maxlength="10"
+                      required
+                      disabled
+                    />
+                  </div>
+                  <div class="col-12 col-sm-auto">
+                    <button
+                      id="submit"
+                      type="submit"
+                      class="btn btn-primary w-100"
+                      disabled
+                    >
+                      提交密码
+                    </button>
+                  </div>
+                  <div class="col-12 col-sm-auto">
+                    <button
+                      id="reset_game"
+                      type="button"
+                      class="btn btn-outline-secondary w-100"
+                    >
+                      重置电源
+                    </button>
+                  </div>
+                </form>
+                <div
+                  id="round_summary"
+                  class="action-row list-surface justify-content-between"
+                  role="status"
+                  hidden
+                >
+                  <span
+                    >剩余机会 <strong id="remaining_attempts"></strong> 次</span
+                  >
+                  <span>解密状态 <strong id="decrypt_status"></strong></span>
+                </div>
+                <p
+                  id="request_error"
+                  class="text-danger mb-0 visually-hidden"
+                  role="status"
+                ></p>
+                <ol
+                  id="guess_history"
+                  class="list-unstyled mb-0"
+                  aria-label="猜测记录"
+                  hidden
+                ></ol>
+                <p id="win_details" class="list-surface mb-0" hidden>
+                  密码正确。门已打开。 <code id="flag_show"></code>
+                </p>
+              </div>
+
+              <div class="hint-panel mt-4">
+                <details>
+                  <summary>Hint</summary>
+                  <p class="mb-0">
+                    同一个密码的猜测次数，真的只能是 6 次吗...?
+                  </p>
+                </details>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
     <script>
-      document.getElementById('submit').addEventListener('click', async () => {
-        let response_show_ele = document.getElementById('result_show');
-        response_show_ele.innerText = '';
+      const startGame = document.getElementById('start_game');
+      const guessForm = document.getElementById('guess_form');
+      const input = document.getElementById('guess_input');
+      const submit = document.getElementById('submit');
+      const resetGame = document.getElementById('reset_game');
+      const roundSummary = document.getElementById('round_summary');
+      const remainingAttempts = document.getElementById('remaining_attempts');
+      const decryptStatus = document.getElementById('decrypt_status');
+      const requestError = document.getElementById('request_error');
+      const historyList = document.getElementById('guess_history');
+      const winDetails = document.getElementById('win_details');
+      const flagShow = document.getElementById('flag_show');
+      const roundLabels = {
+        active: '未解密',
+        won: '解密成功',
+        lost: '未解密，次数用尽',
+      };
+      const feedbackStyles = {
+        exact: ['success', '字母和位置正确'],
+        partial: ['warning', '字母正确，位置不对'],
+        absent: ['secondary', '没有可匹配的字母'],
+      };
+      let roundStatus;
+      let busy = false;
 
-        await fetch('/api/20', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            guess: document.getElementById('guess_input').value,
-          }),
-        })
-          .then((res) => {
-            return res.json();
-          })
-          .then((data) => {
-            console.log(data);
-            if (!data || !data.message) throw 'Invalid response.';
+      function updateControls() {
+        startGame.hidden = Boolean(roundStatus);
+        guessForm.hidden = roundSummary.hidden = !roundStatus;
+        startGame.disabled = resetGame.disabled = busy;
+        startGame.textContent = busy ? '正在开始…' : '开始任务';
+        input.disabled = submit.disabled = busy || roundStatus !== 'active';
+        winDetails.hidden = roundStatus !== 'won';
+        requestError.classList.toggle(
+          'visually-hidden',
+          !requestError.textContent
+        );
+        historyList.hidden = !historyList.childElementCount;
+      }
 
-            response_show_ele.innerText = data.message;
-          })
-          .catch((err) => {
-            let err_summary =
-              "Sorry but we've encountered an issue. Please try again later.";
-            response_show_ele.innerText = err_summary;
-            console.log(err_summary);
-            console.error(err);
+      function updateRound(status, remaining) {
+        roundStatus = status;
+        remainingAttempts.textContent = remaining;
+        decryptStatus.textContent = roundLabels[status];
+        decryptStatus.classList.toggle('text-success', status === 'won');
+      }
+
+      function addFeedback(guess, { feedback }) {
+        const row = document.createElement('li');
+        row.className = 'd-grid gap-1 gap-sm-2 mb-2';
+        feedback.forEach((match, index) => {
+          const [color, label] = feedbackStyles[match];
+          const cell = document.createElement('span');
+          cell.className = `text-bg-${color} py-1 rounded font-monospace text-center`;
+          cell.title = label;
+          cell.append(guess[index]);
+          const description = document.createElement('span');
+          description.className = 'visually-hidden';
+          description.textContent = ` ${label} `;
+          cell.append(description);
+          row.append(cell);
+        });
+        historyList.append(row);
+      }
+
+      async function play(action, body) {
+        if (busy) return;
+        busy = true;
+        requestError.textContent = '';
+        updateControls();
+
+        try {
+          const response = await fetch(`/api/20/${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
           });
+          if (!response.ok) {
+            const data = await response.json().catch(() => null);
+            if (
+              response.status === 401 &&
+              data?.code === 'invalid_game_token'
+            ) {
+              roundStatus = undefined;
+              requestError.textContent = '本局令牌无效或已过期，请开始新任务。';
+            } else if (
+              response.status === 409 &&
+              data?.code === 'round_finished'
+            ) {
+              updateRound('lost', 0);
+            } else {
+              requestError.textContent = `请求失败（HTTP ${response.status}），请重试。`;
+            }
+            return;
+          }
+
+          const data = await response.json();
+          updateRound(data.status, data.remainingAttempts);
+          input.value = '';
+          if (action === 'guess') {
+            addFeedback(body.guess, data);
+          } else {
+            historyList.replaceChildren();
+          }
+          flagShow.textContent = data.flag || '';
+        } catch {
+          requestError.textContent = '请求失败，请重试。';
+        } finally {
+          busy = false;
+          updateControls();
+          if (!input.disabled) input.focus();
+          else if (!roundStatus) startGame.focus();
+        }
+      }
+
+      startGame.addEventListener('click', () => {
+        void play('init', {});
+      });
+      guessForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (roundStatus !== 'active') return;
+        void play('guess', { guess: input.value.toUpperCase() });
+      });
+      resetGame.addEventListener('click', () => {
+        void play('reset', {});
       });
     </script>
     <script src="/js/analytics.js"></script>
