@@ -218,11 +218,12 @@ describe('Levels 01-16 HTTP and static clues', () => {
     await client.get('/api/04').expect(200).expect('X-Archive-Next', clue);
   });
 
-  test('05 rejects GET and accepts POST on the same route', async () => {
-    await client
-      .get('/api/05')
-      .expect(405)
-      .expect('Allow', /\bPOST\b/);
+  test('05 rejects unsupported methods and accepts POST on the same route', async () => {
+    await Promise.all(
+      ['get', 'head', 'put', 'patch', 'delete'].map((method) =>
+        client[method]('/api/05').expect(405).expect('Allow', 'POST, OPTIONS')
+      )
+    );
     const res = await client.post('/api/05').expect(200);
     expect(res.body.message).toMatch(clue);
   });
@@ -285,18 +286,30 @@ describe('Levels 01-16 HTTP and static clues', () => {
     ).toBe(true);
   });
 
-  test('12 gates the room API with a login cookie', async () => {
+  test('12 gates the room API with a login cookie that expires at Beijing midnight', async () => {
     const rooms = '/api/12/get_room_info';
-    await client.get(rooms).expect(401);
-
-    const agent = request.agent(app);
-    await agent
-      .post('/api/12/login')
-      .type('form')
-      .send({ username: 'admin', password: getDailyPassword() })
-      .expect(200)
-      .expect('Set-Cookie', /\bHttpOnly\b/i);
-    await agent.get(rooms).expect(200);
+    jest.useFakeTimers({
+      now: Date.parse('2026-12-31T15:59:59Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'],
+    });
+    try {
+      await client.get(rooms).expect(401);
+      const agent = request.agent(app);
+      await agent
+        .post('/api/12/login')
+        .type('form')
+        .send({ username: 'admin', password: getDailyPassword() })
+        .expect(200)
+        .expect(
+          'Set-Cookie',
+          /Expires=Thu, 31 Dec 2026 16:00:00 GMT; HttpOnly/i
+        );
+      await agent.get(rooms).expect(200);
+      jest.setSystemTime(Date.parse('2026-12-31T16:00:01Z'));
+      await agent.get(rooms).expect(401);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('13 lists an unlinked local page in the sitemap', async () => {
@@ -324,7 +337,14 @@ describe('Levels 01-16 HTTP and static clues', () => {
   test('14 issues a challenge and accepts Basic authentication', async () => {
     const login = '/api/14/login';
     await client.post(login).expect(401).expect('VVVVVV-4uth3ntic4t3', /\S/);
-    await client.post(login).auth('admin', 'admin').expect(200);
+    const credentials = Buffer.from('admin:admin').toString('base64');
+    await client
+      .post(login)
+      .set('Authorization', `bAsIc ${credentials}`)
+      .expect(200);
+    await client.post(login).auth('admin', ':invalid').expect(401, {
+      message: '密码与用户名不匹配',
+    });
   });
 
   test('16 reads the year from Referer instead of the request URL', async () => {

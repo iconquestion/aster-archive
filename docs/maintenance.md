@@ -13,7 +13,7 @@
 
 配置按进程环境变量、可选的 `config/.env`、默认值的顺序查找。`APP_ORIGIN` 默认使用本机 HTTPS Origin。在生产配置中填写 `https://www.iconquestion.com`，供第 17 关跨端口请求和第 20 关 Cookie 策略使用。`TLS_KEY_PATH` 和 `TLS_CERT_PATH` 必填，需指向常规文件。相对路径从项目根目录解析，生产部署可使用绝对路径指向共享证书。日志写入项目的 `logs/`，按日轮转。 [配置加载](../src/config.js) · [配置示例](../config/.env.example)
 
-两个端口都绑定后才记录启动成功。配置错误或端口占用会导致进程以非零状态退出。收到 `SIGTERM` 或 `SIGINT` 后，停止接入并给现有 HTTP 请求和 WebSocket 连接最多 5 秒收尾，超时的连接强制关闭。 [进程入口](../src/index.js) · [监听服务](../src/createServers.js)
+两个端口都绑定后才记录启动成功。配置错误或端口占用会导致进程以非零状态退出。收到 `SIGTERM` 或 `SIGINT` 后，停止接入并给现有 HTTP 请求和 WebSocket 连接最多 5 秒收尾。超时后强制关闭剩余连接，并再等最多 1 秒确认清理完成。 [进程入口](../src/index.js) · [监听服务](../src/createServers.js)
 
 第 20 关使用两把独立密钥签发 JWT 和派生答案。分别运行两次 `openssl rand -hex 32` 生成密钥，放入本地 `config/.env` 或生产环境配置。部署时保持各实例的密钥一致，才能在重启或切换实例后继续处理未过期的游戏令牌。更换密钥前应等现有令牌到期。
 

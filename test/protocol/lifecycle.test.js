@@ -154,7 +154,8 @@ test('the deadline forces pending HTTP requests, TLS handshakes and upgrades clo
     await once(ws, 'message');
     ws.pause();
     const [, wsSocket] = await upgraded;
-    const wsSocketClosed = once(wsSocket, 'close');
+    const wsSocketClosed = jest.fn();
+    wsSocket.once('close', wsSocketClosed);
 
     const incoming = once(servers.httpServer, 'request');
     request = http.request({
@@ -167,21 +168,21 @@ test('the deadline forces pending HTTP requests, TLS handshakes and upgrades clo
     request.on('error', () => {});
     request.write('{');
     const [pendingRequest] = await incoming;
-    const httpSocketClosed = once(pendingRequest.socket, 'close');
+    const httpSocketClosed = jest.fn();
+    pendingRequest.socket.once('close', httpSocketClosed);
 
     const connecting = once(servers.httpsServer, 'connection');
     handshake = net.connect(httpsPort, '127.0.0.1');
     handshake.on('error', () => {});
     const [handshakeSocket] = await connecting;
-    const handshakeSocketClosed = once(handshakeSocket, 'close');
+    const handshakeSocketClosed = jest.fn();
+    handshakeSocket.once('close', handshakeSocketClosed);
 
     const startedAt = Date.now();
     await servers.stop();
-    await Promise.all([
-      wsSocketClosed,
-      httpSocketClosed,
-      handshakeSocketClosed,
-    ]);
+    expect(wsSocketClosed).toHaveBeenCalledTimes(1);
+    expect(httpSocketClosed).toHaveBeenCalledTimes(1);
+    expect(handshakeSocketClosed).toHaveBeenCalledTimes(1);
     expect(Date.now() - startedAt).toBeLessThan(2000);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('250 ms'));
     expect(servers.httpServer.listening).toBe(false);

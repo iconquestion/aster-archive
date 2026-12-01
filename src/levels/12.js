@@ -11,9 +11,9 @@ const cookieParser = require('cookie-parser');
 const router = express.Router();
 const COOKIE_NAME = 'bibilabu';
 const DEFAULT_SECRET = 'level-12-daily-password-v1';
-const DEFAULT_TIME_ZONE = 'Asia/Shanghai';
+const BEIJING_OFFSET = '+08:00';
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: DEFAULT_TIME_ZONE,
+  timeZone: BEIJING_OFFSET,
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -69,18 +69,18 @@ router.post('/login', (req, res) => {
     });
   }
 
+  const now = new Date();
   if (
     !isFourDigitPassword(password) ||
-    password !== getLevel12DailyPassword()
+    password !== getLevel12DailyPassword({ now })
   ) {
     return res.status(401).json({
       message: '密码错误',
     });
   }
 
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + 1);
-  expiresAt.setHours(0, 0, 0, 0);
+  const expiresAt = new Date(`${getDateKey(now)}T00:00:00${BEIJING_OFFSET}`);
+  expiresAt.setUTCDate(expiresAt.getUTCDate() + 1);
 
   res.cookie(COOKIE_NAME, password, {
     httpOnly: true,
