@@ -1,8 +1,15 @@
 const express = require('express');
+const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
+const { requireExistingPath } = require('../config');
 
-const analyticsPath = path.join(__dirname, '../../public/js/21.analytics.js');
+const analyticsScript = fs.readFileSync(
+  requireExistingPath(
+    path.join(__dirname, '../../public/js/21.analytics.js'),
+    'Level 21 analytics file'
+  )
+);
 const earlyHintsLink = '<analytics.js>; rel=preload; as=script';
 
 function createLevel21Result() {
@@ -20,7 +27,12 @@ router.get('/21', async (_req, res) => {
 });
 
 router.get('/analytics.js', (_req, res) => {
-  res.type('application/javascript').sendFile(analyticsPath);
+  res.type('application/javascript').send(analyticsScript);
 });
 
-module.exports = { router, analyticsPath, earlyHintsLink, createLevel21Result };
+module.exports = {
+  router,
+  analyticsScript,
+  earlyHintsLink,
+  createLevel21Result,
+};

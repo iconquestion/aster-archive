@@ -8,9 +8,8 @@ const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const http2 = require('http2');
-const { requireExistingPath } = require('./config');
 const {
-  analyticsPath,
+  analyticsScript,
   earlyHintsLink,
   createLevel21Result,
 } = require('./levels/21');
@@ -29,16 +28,10 @@ function safeStreamRespond(stream, headers, body) {
 // 创建 HTTP、HTTPS 与独立 HTTP/2 服务。
 // 这里负责协议层能力和监听控制，不负责 Express 应用本身的路由定义。
 function createServers({ app, level15, config, logger }) {
-  // HTTP/2 关卡依赖单独的脚本资源和 TLS 配置，启动前即完成校验与读取。
-  const http2AnalyticsFilePath = requireExistingPath(
-    analyticsPath,
-    'HTTP/2 analytics file'
-  );
   const tlsOptions = {
     key: fs.readFileSync(config.tlsKeyPath),
     cert: fs.readFileSync(config.tlsCertPath),
   };
-  const http2AnalyticsFile = fs.readFileSync(http2AnalyticsFilePath);
 
   const httpServer = http.createServer(app);
   const httpsServer = https.createServer(tlsOptions, app);
@@ -129,9 +122,9 @@ function createServers({ app, level15, config, logger }) {
           {
             [http2.constants.HTTP2_HEADER_STATUS]: 200,
             'content-type': 'application/javascript; charset=utf-8',
-            'content-length': Buffer.byteLength(http2AnalyticsFile),
+            'content-length': analyticsScript.length,
           },
-          http2AnalyticsFile
+          analyticsScript
         );
       }
     } catch (err) {
