@@ -462,11 +462,11 @@ console.log((await room.json()).message);
 
 ### 实现方式
 
-点击「尝试打开暗门」五次后会显示门禁。用户名和密码框是禁用的，「查看门禁响应」会向登录接口发送一次空的 POST 请求。
+进入页面后直接显示门禁。用户名和密码框是禁用的，点击「提交」会向登录接口发送一次空的 POST 请求，并在表单下方显示服务器返回的消息。
 
 ### 解题步骤
 
-1. 打开开发者工具的网络面板，点击「查看门禁响应」，从 `POST /api/14/login` 的 `401` 响应里检查响应头。
+1. 打开开发者工具的网络面板，点击「提交」，从 `POST /api/14/login` 的 `401` 响应里检查响应头。
 2. `VVVVVV-4uth3ntic4t3: 84s1c r34lm="zako zako"` 对应 `WWW-Authenticate: Basic realm="zako zako"`，指向 HTTP Basic 认证。
 3. 按关卡规则完成认证，从成功响应的 `message` 中读取第 15 关入口。 [门禁路由](../../src/levels/14.js)
 
