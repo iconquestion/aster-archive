@@ -87,7 +87,7 @@ describe('Protocol-specific levels', () => {
     expect(res.headers[clueTrailer]).toBeUndefined();
   });
 
-  test('21 sends the guide as Early Hints on the same-origin route', async () => {
+  test('21 sends the overture as Early Hints on the same-origin route', async () => {
     const res = await request(http, {
       port: runtime.httpPort,
       path: '/api/21',
@@ -96,25 +96,26 @@ describe('Protocol-specific levels', () => {
       expect.objectContaining({
         statusCode: 103,
         headers: expect.objectContaining({
-          link: '<guest-guide.md>; rel=preload; as=fetch',
+          link: '</21-t8d0v9c2c4/overture.txt>; rel=preload; as=fetch',
         }),
       }),
     ]);
     expect(res.status).toBe(200);
     expect(res.headers.link).toBeUndefined();
     expect(JSON.parse(res.bodyText)).toEqual({
-      message: '未查询到今晚的演出安排。',
+      message: expect.stringContaining('未查询到今晚的演出安排。'),
     });
 
     const [, target] = res.informational[0].headers.link.match(/<([^>]+)>/);
-    const guidePath = new URL(target, 'https://localhost/api/21').pathname;
-    const guide = await request(http, {
+    const overturePath = new URL(target, 'https://localhost/api/21').pathname;
+    const overture = await request(http, {
       port: runtime.httpPort,
-      path: guidePath,
+      path: overturePath,
     });
-    expect(guide.status).toBe(200);
-    expect(guide.headers['content-type']).toBe('text/markdown; charset=utf-8');
-    expect(guide.bodyText).toContain('[国际宾客厅](/22-j4l4a7u8n2/)');
+    expect(overture.status).toBe(200);
+    expect(overture.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(overture.bodyText).toContain('I am Music');
+    expect(overture.bodyText).toContain('/22-j4l4a7u8n2/');
   });
 });
 
