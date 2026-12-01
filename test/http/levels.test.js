@@ -487,9 +487,6 @@ Of a bicycle built for two!`,
     expect(defaultRes.body.message).not.toContain('23-f6y5v4v0k0');
   });
 
-  // 23 依赖浏览器反调试与 localStorage，当前保留为跳过状态。
-  test.skip('23 skips the browser anti-debug / localStorage challenge', () => {});
-
   // 测试方式：直接读取 feed.xml，验证 RSS/Feed 文件是否承担了藏线索的职责。
   // 通过标准：返回 200，XML 内容中出现 25 的路径。
   test('24 exposes the 25 clue inside feed.xml', async () => {
