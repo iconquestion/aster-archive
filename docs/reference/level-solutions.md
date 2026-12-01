@@ -1,6 +1,6 @@
 # Solutions
 
-> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification. It currently stops at level 25; the level 26 solution is a known, planned addition.
+> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification.
 
 本文档为关卡题解，说明每一关的当前实现、解法和设计目标。
 
@@ -984,3 +984,38 @@ await decryptRecord(data);
 ### 答案
 
 `26-h7m2q9x4pl`
+
+## 26 · 远程档案移交
+
+### 设计目标
+
+通过真实的跨源请求观察预检和简单请求的区别，再区分脚本可读取的响应头与原始 HTTP 响应头。
+
+### 解题步骤
+
+1. 从生产主站 `443` 打开本关。页面提交 JSON 到同一主机的 HTTPS `8443`；端口不同，浏览器将它视为跨源请求。本地从 `http://localhost:8080/26-h7m2q9x4pl/` 进入，先确保浏览器信任 `8443` 的证书。
+2. 点击提交并检查网络面板。浏览器先发出 OPTIONS 预检；响应允许 POST，却没有允许 `Content-Type` 请求头，因此预检失败，实际 POST 不会发出。
+3. 在本关页面的控制台以表单方式重新提交，读取成功的 JSON 正文：
+
+   ```js
+   const response = await fetch(transferEndpoint, {
+     method: 'POST',
+     body: new URLSearchParams({ archiveId: 'AR-026' }),
+   });
+   console.log(await response.json());
+   console.log(response.headers.get('X-Archive-Receipt')); // null
+   ```
+
+   这里的表单请求符合简单请求条件；浏览器可读取正文，但服务端没有向脚本暴露自定义回执头。
+
+4. 在网络面板中查看该 POST 的原始响应头，找到 `X-Archive-Receipt`。也可以用非浏览器客户端直接查看：
+
+   ```sh
+   curl -i --data-urlencode 'archiveId=AR-026' https://www.iconquestion.com:8443/api/26
+   ```
+
+   本地将地址换成 HTTPS `8443` 入口，并使用受信任的证书。
+
+### 答案
+
+`27-q8v6j6d6d4`（第 27 关页面待补）

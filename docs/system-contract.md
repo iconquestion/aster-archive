@@ -10,7 +10,7 @@
 - 后端关卡优先使用 `/api/{关卡编号}/…`。默认允许游客通过 HTTP/1.1 访问，另有协议或会话要求时以具体接口为准。JSON 写接口默认接收 `application/json`，表单登录也可接收 `application/x-www-form-urlencoded`。
 - 服务须校验路径参数、查询参数、请求体和 Cookie 等客户端输入。关卡依赖时间、语言或请求头时，判定条件和可见反馈应一致。对相同条件，线索依赖的响应头、响应体、Cookie 和状态码应能稳定复现。
 - JSON 响应默认用 `application/json; charset=utf-8`。缺参、类型错误或坐标无效通常返回 `400`，认证或授权失败返回 `401` 或 `403`，路径不存在返回 `404`，方法不允许返回 `405`。合法请求未满足谜题规则时可返回 `200` 和可理解的业务失败信息。未捕获的客户端异常保留有效的 `4xx` 状态，未知服务端异常记入日志并返回通用 `500`。响应头已发送时由 Express 完成错误处理。
-- 普通 `OPTIONS` 由目标路由处理。目标资源用 `Allow` 表明支持的 HTTP 方法，第 05 关的 `OPTIONS /api/05` 返回 `204` 和 `Allow: POST, OPTIONS`。带 `Origin` 与 `Access-Control-Request-Method` 的 `OPTIONS` 是 CORS 预检。`Access-Control-Allow-Methods` 用于授予预检所请求的跨源方法。应用的跨源许可仅用于第 17 关。
+- 普通 `OPTIONS` 由目标路由处理。目标资源用 `Allow` 表明支持的 HTTP 方法，第 05 关的 `OPTIONS /api/05` 返回 `204` 和 `Allow: POST, OPTIONS`。带 `Origin` 与 `Access-Control-Request-Method` 的 `OPTIONS` 是 CORS 预检。`Access-Control-Allow-Methods` 用于授予预检所请求的跨源方法。应用的跨源许可只由第 17、26 关各自的路由设置。
 
 ## 常规 HTTP 接口
 
@@ -106,32 +106,20 @@ Cookie 的作用域为 `/api/12`，使用 `HttpOnly` 和 `SameSite=Lax`。配置
 
 偏好和档案密文由 Service Worker 保存在本关专用 Cache Storage 中，不持久保存档案明文；页面的 `sessionStorage` 仅保存标签页标识。刷新和 Worker 重启可恢复偏好，刷新页面仍重新请求三份档案。复制标签页时已有活动页面保留原偏好，新标签页从隐藏状态开始。超过七天且已无活动页面使用的状态在初始化时清理；旧版终端缓存和快照定向清理。密钥保存在 Worker 中，加密与客户端脱敏不是访问控制；查看 Worker 即可还原完整档案。
 
-### 第 26 关 · 水管棋盘
+### 第 26 关 · 远程档案移交
 
-第 26 关的系统签发会话标识是 32 位十六进制字符串，Cookie 为 `HttpOnly`、`SameSite=Lax`。服务端校验标识后，将每个会话映射到服务端受控目录内独立、可读的 JSON 文件。有效会话重复访问时复用原状态。文件缺失、损坏或过期时，按关卡规则返回错误或建立新会话，各玩家状态必须隔离。
+页面从主站入口向同一主机的 HTTPS `8443` 端口提交 `POST /api/26`，默认请求体为 JSON，包含移交单上的 `archiveId`。生产主站使用 `443`；本地从 HTTP `8080` 页面进入，不能从 `8443` 页面验收跨源行为。
 
-每个会话保存 `width`、`height`、`source`、`targets`、`cells`、`inventory` 和 `solved`。棋盘固定为 10 × 10，起点和各终点用 `{x,y}` 表示，`cells` 为二维格子数组。库存 `inventory` 记录每种水管的数量。
+`OPTIONS /api/26` 返回 `204` 和 `Allow: POST, OPTIONS`。带 `Origin` 与 `Access-Control-Request-Method` 的预检还返回 `Access-Control-Allow-Origin: *` 和 `Access-Control-Allow-Methods: POST`，故意不设置 `Access-Control-Allow-Headers`。浏览器因此拒绝默认 JSON 请求的预检，不发出后续 POST。
 
-- `tileType` 支持 `empty`、`source`、`target`、`blocker` 和 `pipe`。水管格包含 `pipeType` 与 `rotation`，可带 `locked`。型号为 `straight`、`elbow` 或 `tee`，方向为 `0`、`90`、`180` 或 `270`。锁定水管和障碍格不可修改。
-- 棋盘写操作须重新计算并保存 `solved`。仅当所有终点都与起点连通时，`solved` 才为 `true`。
-- 除取旗外，响应优先返回布尔值 `success`、可读字符串 `message` 和布尔值 `solved`。格子操作的 `x`、`y` 均为从 `0` 到 `9` 的整数。坐标、型号或方向非法时返回 `400`。库存不足、格子状态不符或格子只读时，返回 `200`、`success: false` 和能区分原因的消息。
-- 首次读取棋盘或旧会话失效时建立新会话。除取旗外，其他接口在缺少有效会话时也可自动建立会话。
-
-| 接口                         | 成功响应与状态变化                                                                                                                                          |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/26/board`          | `200`。在通用响应字段之外返回序列化 `board` 和 `inventory`，写入或续写 Cookie。无有效会话时创建状态文件。                                                   |
-| `GET /api/26/flag`           | 有效且已通关的会话返回 `200` 和 `{"success":true,"message":"<next-flag>"}`，可续写 Cookie，谜题状态保持原值。会话无效、状态文件缺失或尚未通关时返回 `403`。 |
-| `POST /api/26/reset`         | `200`，返回通用响应字段，用新棋盘覆盖当前会话文件。                                                                                                         |
-| `PUT /api/26/tiles/:x/:y`    | 请求体含 `pipeType` 和 `rotation`。空格和库存都满足条件时放置水管，扣减库存并落盘。成功返回 `200`、`success: true` 和最新 `solved`。                        |
-| `PATCH /api/26/tiles/:x/:y`  | 请求体使用 `rotation`，忽略额外字段。仅更新已有玩家水管的方向并落盘，库存保持原值。成功返回 `200`、`success: true` 和最新 `solved`。                        |
-| `DELETE /api/26/tiles/:x/:y` | 删除已有玩家水管、返还库存并落盘。成功返回 `200`、`success: true` 和最新 `solved`。                                                                         |
+`POST /api/26` 接受 JSON 或 `application/x-www-form-urlencoded` 请求体。档案编号不符时返回 `400`；编号正确时返回 `200` 和含 `success`、`archiveId`、`message` 的 JSON，以及包含下一关 flag 的 `X-Archive-Receipt` 响应头。响应带 `Access-Control-Allow-Origin: *` 和 `Cache-Control: no-store`，不设置 `Access-Control-Expose-Headers`。不使用凭据的跨源简单表单请求可读正文，但浏览器脚本无法读取回执；原始 HTTP 响应头及非浏览器客户端可见。接口不使用认证、Cookie、会话或持久化，旧棋盘接口已移除。
 
 ## 运行与验收
 
 - 部署以单机运行为前提。代码、静态资源、测试和文档分开放置，后端按关卡划分，存档业务规则应便于追踪。站点应让玩家通过现代浏览器和必要的协议工具完成主线。
 - Node 的 HTTP 和 HTTPS 监听器共用一个 Express 应用，均支持第 15 关的 WebSocket 升级。端口必须在 `1–65535` 内且互不相同。进程环境变量优先于可选的 `config/.env` 和默认值。`APP_ORIGIN` 使用 HTTP(S) 的序列化 Origin。TLS 私钥和证书必须是常规文件，相对路径以项目根目录为基准。必需配置无效时在绑定前失败。
 - 两个监听器均绑定后启动才成功。任一绑定失败时关闭已绑定的监听器并以非零状态退出。停机先停止接入，给 HTTP 请求和 WebSocket 关闭握手最多 5 秒收尾。超时后销毁剩余连接，再给关闭回调和 `close` 事件最多 1 秒完成清理，仍未完成时以非零状态退出。多次停机请求共用同一次关闭过程。应用支持可配置的日志和按日轮转。
-- `npm test` 是统一自动化入口。覆盖健康检查、配置、日志、监听与停机、关键 HTTP 行为，以及第 15、17、21 关的协议行为。第 01–17 关的自动化测试检查可独立验证的线索载体、接口分支和协议行为。第 25 关覆盖按编号取得档案和模拟 Worker 脱敏，第 26 关覆盖会话、持久化和主要失败分支。
+- `npm test` 是统一自动化入口。覆盖健康检查、配置、日志、监听与停机、关键 HTTP 行为，以及第 15、17、21 关的协议行为。第 01–17 关的自动化测试检查可独立验证的线索载体、接口分支和协议行为。第 25 关覆盖按编号取得档案和模拟 Worker 脱敏，第 26 关覆盖预检、两种请求体与回执响应头。
 - 验收还须确认主线可连续推进，部署入口能访问第 15、17、21 关所需的协议，浏览器相关玩法和题面提示可用。维护者或指定验收人员记录日期、环境、入口、步骤及结果，并跟进失败项。 [验证步骤](./maintenance.md)
 
 ## 待修的实现差异
