@@ -10,9 +10,9 @@ const mixedGuess = 'aHkiKkkkaa';
 const miss = 'AAAAAAAAAA';
 const startTime = 1_800_000_000_000;
 
-function createClient(options) {
+function createClient(options, appOrigin = 'https://localhost:8443') {
   const { app } = createApp({
-    appOrigin: 'https://example.test',
+    appOrigin,
     logger: { error: jest.fn() },
     wordle: { jwtSecret, answerSecret, now: () => startTime, ...options },
   });
@@ -70,6 +70,7 @@ test('Init issues an HS256 JWT in a scoped cookie and Guess scores mixed-case re
   expect(cookie).toContain('; Path=/api/20;');
   expect(cookie).toContain('; HttpOnly');
   expect(cookie).toContain('; SameSite=Lax');
+  expect(cookie).not.toMatch(/; Secure(?:;|$)/);
   expect(cookie).toContain(`; Expires=${new Date(exp * 1000).toUTCString()}`);
   expect(decodeSegment(header)).toEqual({ alg: 'HS256', typ: 'JWT' });
   expect(claims(token)).toEqual({ game_id: gameId, attempts: 0, exp });
@@ -273,6 +274,20 @@ test('marks the game cookie Secure for HTTPS through a reverse proxy', async () 
     .set('X-Forwarded-Proto', 'https')
     .expect(200);
   expect(result.headers['set-cookie'][0]).toMatch(/; Secure(?:;|$)/);
+});
+
+test('uses Secure cookies for a public HTTPS origin without the proxy protocol header', async () => {
+  const { init, reset, guess } = createClient(
+    undefined,
+    'https://example.test'
+  );
+  const started = await init().expect(200);
+  const advanced = await guess(issuedToken(started), miss).expect(200);
+  const restarted = await reset().expect(200);
+
+  for (const result of [started, advanced, restarted]) {
+    expect(result.headers['set-cookie'][0]).toMatch(/; Secure(?:;|$)/);
+  }
 });
 
 test.each([
