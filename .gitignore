@@ -8,6 +8,7 @@ npm-debug.log*
 
 # Test coverage
 coverage/
+wasm/level23/target/
 
 # Local environment overrides
 .env

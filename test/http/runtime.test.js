@@ -112,7 +112,7 @@ test('ordinary OPTIONS and CORS preflights advertise different permissions', asy
   );
 });
 
-test('CORS stays scoped to the permitted origin and the level 17 route', async () => {
+test('level 17 CORS stays scoped to its permitted origin and route', async () => {
   const denied = await client
     .get(letter)
     .set('Origin', otherOrigin)

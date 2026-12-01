@@ -1,6 +1,6 @@
 # Solutions
 
-> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification. It currently stops at level 25; the level 26 solution is a known, planned addition.
+> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification.
 
 本文档为关卡题解，说明每一关的当前实现、解法和设计目标。
 
@@ -860,57 +860,27 @@ curl http://localhost:8080/21-t8d0v9c2c4/overture.txt
 
 `23-f6y5v4v0k0`
 
-## 23
+## 23 · Security Office
 
 ### 设计目标
 
-让玩家学习绕过前端反调试干扰，并在页面恢复正常执行后直接从 `localStorage` 中获取结果。
+让玩家观察反调试检查，使用浏览器 Local Overrides 修改安保脚本，并处理 SRI 对脚本内容的校验。
 
 ### 实现方式
 
-- 页面使用了几种低门槛前端反调试手段：
-  - 阻止 `F12`、`Ctrl/Cmd + Shift + I/J/C`、`Ctrl/Cmd + U`
-
-  - 阻止右键菜单
-
-  - 通过 `window.outerWidth/outerHeight` 与 `innerWidth/innerHeight` 的差值检测 DevTools 停靠
-
-  - 通过对象 getter 配合控制台输出做探针检测
-
-- 一旦判断开发者工具已打开，页面会在控制台持续输出完整警告文案，显示从 `10` 到 `1` 的倒计时，然后强制刷新页面，并且立即清空 localStorage。
-
-- 页面脚本在正常执行一段时间后，会把解密结果写入 `localStorage["top_secret"]`。
+- 页面自动运行独立的 `security.mjs`，检查环境和访客权限。程序通过单次 `debugger` 停留时间、窗口尺寸和控制台探针检测干预，并拦截常见快捷键和右键。
+- 检测到干预时清空同源 `localStorage`；这也会清除其他关卡在该站点保存的本地数据。页面不会持续断点或强制刷新。
+- HTML 对安保脚本声明 SRI。脚本改动后，浏览器会拒绝执行与声明不匹配的内容。
+- 通过检查后，原程序从 `/api/23` 取得 AES-256-GCM 密文和本次解密材料，调用 WASM 解密并显示档案。WASM 是可复用的工程模块，不需要逆向。
 
 ### 解题步骤
 
-1. 先观察页面中的前端反调试行为。
+1. 页面自动检查环境与访客权限，正常访问会被拒绝。需要保护本站已有离线数据时，先使用隔离的浏览器配置。
+2. 从浏览器菜单打开 Chromium 开发者工具，在 Sources 的 Overrides 面板选择一个本地目录并授权。若程序停在 `debugger`，继续执行即可。
+3. 在 Network 中为 `security.mjs` 选择 **Override content**，将 `ENVIRONMENT_CHECK_ENABLED` 改为 `false`，将 `VISITOR_CAN_READ_ARCHIVE` 改为 `true`，保存后重新加载。此时原 HTML 中的 SRI 与修改后的脚本不匹配，浏览器会拒绝执行。
+4. 同样为 HTML 页面选择 **Override content**，删除安保脚本标签的 `integrity` 属性，或将其替换为修改后脚本的 SHA-384 值。保存并重新加载，原安保程序会获取、解密并显示档案。
 
-   ```txt
-   [Security Office] 检测到开发者工具已打开（...），界面将在 10 秒后强制刷新。
-   [Security Office] 检测到开发者工具已打开（...），界面将在 9 秒后强制刷新。
-   [Security Office] 检测到开发者工具已打开（...），界面将在 8 秒后强制刷新。
-   ...
-   ```
-
-   这说明如果直接打开开发者工具，页面会先把本地存储清空，因此需要先绕过这段前端限制。
-
-2. 在本地临时屏蔽这段反调试代码后，再重新加载页面。
-
-   更推荐的做法不是直接硬逆向整段混淆脚本，而是先把这些会拦截快捷键、检测 DevTools、清空 `localStorage` 的逻辑本地替换掉，让页面继续正常执行。
-
-3. 等待页面完成原本的异步写入后，查看 `localStorage`。
-
-   从注释内容可以确认，页面会把结果写入：
-
-   ```txt
-   localStorage["top_secret"]
-   ```
-
-4. 读取其中的值。
-
-   ```txt
-   flag-24-n2w0c9l1t8
-   ```
+也可以复用 WASM 或直接使用响应中的材料自行解密；这些做法不影响本关的教学目标。
 
 ### 答案
 
@@ -1014,3 +984,38 @@ await decryptRecord(data);
 ### 答案
 
 `26-h7m2q9x4pl`
+
+## 26 · 远程档案移交
+
+### 设计目标
+
+通过真实的跨源请求观察预检和简单请求的区别，再区分脚本可读取的响应头与原始 HTTP 响应头。
+
+### 解题步骤
+
+1. 从生产主站 `443` 打开本关。页面提交 JSON 到同一主机的 HTTPS `8443`；端口不同，浏览器将它视为跨源请求。本地从 `http://localhost:8080/26-h7m2q9x4pl/` 进入，先确保浏览器信任 `8443` 的证书。
+2. 点击提交并检查网络面板。浏览器先发出 OPTIONS 预检；响应允许 POST，却没有允许 `Content-Type` 请求头，因此预检失败，实际 POST 不会发出。
+3. 在本关页面的控制台以表单方式重新提交，读取成功的 JSON 正文：
+
+   ```js
+   const response = await fetch(transferEndpoint, {
+     method: 'POST',
+     body: new URLSearchParams({ archiveId: 'AR-026' }),
+   });
+   console.log(await response.json());
+   console.log(response.headers.get('X-Archive-Receipt')); // null
+   ```
+
+   这里的表单请求符合简单请求条件；浏览器可读取正文，但服务端没有向脚本暴露自定义回执头。
+
+4. 在网络面板中查看该 POST 的原始响应头，找到 `X-Archive-Receipt`。也可以用非浏览器客户端直接查看：
+
+   ```sh
+   curl -i --data-urlencode 'archiveId=AR-026' https://www.iconquestion.com:8443/api/26
+   ```
+
+   本地将地址换成 HTTPS `8443` 入口，并使用受信任的证书。
+
+### 答案
+
+`27-q8v6j6d6d4`（第 27 关页面待补）
