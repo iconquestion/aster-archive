@@ -72,7 +72,7 @@
 | 基础运行             | 健康检查、配置校验、日志轮转、全局错误、OPTIONS 和 CORS、端口冲突回滚与有界停机。 [配置](../test/config.test.js) · [HTTP 行为](../test/http/runtime.test.js) · [监听与停机](../test/protocol/lifecycle.test.js) |
 | 普通 HTTP 与静态线索 | 第 01–16 关的 HTTP 用例通过正式 Express 应用验证线索载体、目录索引和请求分支。第 18 关起的通用关卡用例使用独立的测试应用。 [关卡测试](../test/http/levels.test.js)                                              |
 | 特殊协议             | 第 15 关的 WebSocket 初始化和一次合法移动、第 17 关的 Trailer，以及第 21 关的 Early Hints 和序曲文本。测试在本机随机端口监听。 [协议测试](../test/protocol/protocol.test.js)                                    |
-| 脱敏档案             | 第 25 关接口按编号返回加密的单份档案，模拟页面与 Worker 验证请求、密文缓存及脱敏；浏览器行为按下节复核。 [接口测试](../test/http/levels.test.js) · [Worker 测试](../test/http/level25.test.js)                  |
+| 脱敏档案             | 第 25 关验证按编号取得密文、Worker 解密与脱敏；浏览器行为和缓存按下节复核。 [接口测试](../test/http/levels.test.js) · [Worker 测试](../test/http/level25.test.js)                                               |
 | 远程移交             | 第 26 关通过正式应用检查预检、JSON 与表单提交和回执响应头。真实浏览器行为按下节复核。 [接口测试](../test/http/level26.test.js)                                                                                  |
 | 售货机认证           | 第 12 关通过正式 Express 应用验证凭据分离、会话隔离、重新登录和退出、北京时间午夜过期、输入校验及 Cookie 属性。 [售货机认证测试](../test/http/level12.test.js)                                                  |
 | Wordle               | 第 20 关通过正式 Express 应用验证签名、逐位反馈、次数边界、并发猜测、重置、令牌到期、跨实例一致性和通关返回值。 [Wordle 测试](../test/http/wordle.test.js)                                                      |
