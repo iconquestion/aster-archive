@@ -59,7 +59,7 @@ async function createStartedTestAppServer() {
   };
 }
 
-// 协议类测试需要真实 server 才能覆盖 WebSocket upgrade、HTTPS trailer、HTTP/2 等行为。
+// 协议类测试使用真实监听端口验证 WebSocket、HTTPS Trailer 和 Early Hints。
 async function createStartedTestServers() {
   const { config, logger } = getTestRuntime();
   const { app, level15 } = createApp({
@@ -75,7 +75,6 @@ async function createStartedTestServers() {
 
   const httpPort = await listenOnRandomPort(servers.httpServer);
   const httpsPort = await listenOnRandomPort(servers.httpsServer);
-  const http2Port = await listenOnRandomPort(servers.http2Server);
 
   return {
     app,
@@ -84,7 +83,6 @@ async function createStartedTestServers() {
     servers,
     httpPort,
     httpsPort,
-    http2Port,
     close: async () => {
       await servers.stop();
     },
