@@ -18,7 +18,6 @@ openssl req \
 cat > "$repo_root/config/.env" <<EOF
 HTTP_PORT=8080
 HTTPS_PORT=8443
-HTTP2_PORT=9443
 APP_ORIGIN=https://localhost:8443
 TLS_KEY_PATH=$repo_root/config/.ci-tls/key.pem
 TLS_CERT_PATH=$repo_root/config/.ci-tls/cert.pem

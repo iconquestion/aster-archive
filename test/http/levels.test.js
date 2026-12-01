@@ -180,7 +180,6 @@ describe('Config', () => {
 
     expect(config.httpPort).toEqual(expect.any(Number));
     expect(config.httpsPort).toEqual(expect.any(Number));
-    expect(config.http2Port).toEqual(expect.any(Number));
     expect(typeof config.appOrigin).toBe('string');
   });
 });

@@ -54,30 +54,28 @@ wait_ready() {
 }
 
 smoke_level21() {
-  local target="$1"
-  if [[ ! -f "$root/$target/src/levels/21.js" ]]; then
-    # Releases before the migration only serve this level on the direct port.
-    timeout 5 openssl s_client -alpn h2 -connect 127.0.0.1:9443 \
-      -servername "$host" -verify_hostname "$host" -verify_return_error \
-      </dev/null > "$work/alpn" 2>&1 &&
-      grep -q 'ALPN protocol: h2' "$work/alpn"
-    return $?
+  local target="$1" filename=guest-guide.md preload=fetch media=text/markdown
+  if [[ ! -f "$root/$target/src/levels/21/guest-guide.md" ]]; then
+    # Preserve the smoke check for the previous same-origin release on rollback.
+    filename=analytics.js
+    preload=script
+    media=application/javascript
   fi
 
   curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
     "https://$host/api/21" -D "$work/early-hints.headers" -o "$work/early-hints.body" &&
-    awk '
+    awk -v wanted="link: <$filename>; rel=preload; as=$preload" '
       { sub(/\r$/, "") }
       /^HTTP\/2 103( |$)/ { early = 1 }
-      early == 1 && tolower($0) ~ /^link: *<analytics\.js>; rel=preload; as=script$/ { link = 1 }
+      early == 1 && tolower($0) == wanted { link = 1 }
       /^HTTP\/2 200( |$)/ { final = early && link; early = 0 }
       END { exit !final }
     ' "$work/early-hints.headers" || return 1
 
-  local script_response
-  script_response=$(curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
-    "https://$host/api/analytics.js" -w '%{http_code} %{content_type}' -o "$work/analytics.body") &&
-    [[ "$script_response" == '200 application/javascript'* && -s "$work/analytics.body" ]]
+  local resource_response
+  resource_response=$(curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
+    "https://$host/api/$filename" -w '%{http_code} %{content_type}' -o "$work/hint-resource.body") &&
+    [[ "$resource_response" == "200 $media"* && -s "$work/hint-resource.body" ]]
 }
 
 smoke() {

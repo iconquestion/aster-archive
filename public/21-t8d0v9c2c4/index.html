@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="/bootstrap/dist/css/bootstrap.css" />
     <link rel="stylesheet" href="/css/challenge-theme.css" />
-    <title>21 - Time Is Money</title>
+    <title>21 - Overture</title>
   </head>
 
   <body class="challenge-page">
@@ -14,23 +14,24 @@
         <div class="col-12 col-lg-9 col-xl-8">
           <section class="card puzzle-card shadow-sm">
             <div class="card-body p-4 p-md-5 puzzle-copy">
-              <h1 class="display-6 fw-bold mb-3">21 - Time Is Money</h1>
+              <h1 class="display-6 fw-bold mb-3">21 - Overture</h1>
               <p class="text-secondary mb-2">
-                你从后院走出档案馆，发现这里居然还有一个小小的操场。
+                密码锁发出一声清脆的响声，音乐厅的侧门终于打开了。
               </p>
               <p class="text-secondary mb-2">
-                一片荒芜破败的景色让你有些哀伤。
+                门外是一间废弃的接待厅。柜台上散着几份泛黄的节目单，旁边的终端还亮着。
               </p>
-              <p class="text-secondary mb-2">操场的旁边还立着标语牌，</p>
-              <p class="text-secondary mb-2">
-                上面写着：“时间就是金钱！”（一种很古典的字体）
-              </p>
-              <p class="text-secondary mb-0">Wait...这不是车间常用的标语吗！</p>
+              <p class="text-secondary mb-2">你走近柜台，屏幕上浮出一行字。</p>
+              <p class="text-secondary mb-0">感谢莅临 Aster Archive 音乐厅。</p>
 
               <div class="action-stack mt-4">
                 <div class="action-row">
-                  <button id="run" class="btn btn-primary" type="button">
-                    来都来了，跑一圈!
+                  <button
+                    id="query-schedule"
+                    class="btn btn-primary"
+                    type="button"
+                  >
+                    查询演出安排
                   </button>
                 </div>
                 <p id="result" class="result-panel"></p>
@@ -39,7 +40,7 @@
               <div class="hint-panel mt-4">
                 <details>
                   <summary>Hint</summary>
-                  <p class="mb-0">这个关卡需要你使用 HTTP/2 的特性来完成。</p>
+                  <p class="mb-0">序曲总是在正篇之前响起。</p>
                 </details>
               </div>
             </div>
@@ -49,7 +50,7 @@
     </main>
     <script src="/js/get_json_response.js"></script>
     <script>
-      get_json_response('run', 'result', '/api/21');
+      get_json_response('query-schedule', 'result', '/api/21');
     </script>
     <script src="/js/analytics.js"></script>
   </body>

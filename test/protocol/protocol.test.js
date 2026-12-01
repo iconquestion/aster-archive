@@ -74,33 +74,34 @@ describe('Protocol-specific levels', () => {
     expect(res.headers[clueTrailer]).toBeUndefined();
   });
 
-  test('21 sends Early Hints before the same-origin JSON response', async () => {
+  test('21 sends the guide as Early Hints on the same-origin route', async () => {
     const res = await request(http, {
       port: runtime.httpPort,
       path: '/api/21',
     });
-
     expect(res.informational).toEqual([
       expect.objectContaining({
         statusCode: 103,
         headers: expect.objectContaining({
-          link: '<analytics.js>; rel=preload; as=script',
+          link: '<guest-guide.md>; rel=preload; as=fetch',
         }),
       }),
     ]);
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.bodyText)).toHaveProperty(
-      'message',
-      expect.any(String)
-    );
-
-    const script = await request(http, {
-      port: runtime.httpPort,
-      path: '/api/analytics.js',
+    expect(res.headers.link).toBeUndefined();
+    expect(JSON.parse(res.bodyText)).toEqual({
+      message: '未查询到今晚的演出安排。',
     });
-    expect(script.status).toBe(200);
-    expect(script.headers['content-type']).toMatch(/javascript/i);
-    expect(script.bodyText).not.toBe('');
+
+    const [, target] = res.informational[0].headers.link.match(/<([^>]+)>/);
+    const guidePath = new URL(target, 'https://localhost/api/21').pathname;
+    const guide = await request(http, {
+      port: runtime.httpPort,
+      path: guidePath,
+    });
+    expect(guide.status).toBe(200);
+    expect(guide.headers['content-type']).toBe('text/markdown; charset=utf-8');
+    expect(guide.bodyText).toContain('[国际宾客厅](/22-j4l4a7u8n2/)');
   });
 });
 

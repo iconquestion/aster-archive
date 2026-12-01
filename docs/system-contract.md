@@ -55,11 +55,10 @@
 
 线上通过 HTTPS 的 `8443` 端口访问，本地页面请求同源地址。返回 `200` 和 JSON 正文，响应头声明 `Trailer`，响应结束时附加包含第 18 关线索的 Trailer。Trailer 中的中文使用 UTF-8 百分号编码。
 
-### `GET /api/21` 与 `GET /api/analytics.js`
+### `GET /api/21` 与 `GET /api/guest-guide.md`
 
-- 两条路径由页面所在的 Express 应用提供。`/api/21` 在正式 `200` JSON 响应前发送 `103 Early Hints`，其中的 `Link` 为 `<analytics.js>; rel=preload; as=script`。正式响应含 `message`。生产 Nginx 在主站 `443` 上向 HTTP/2 客户端转发这条临时响应。
-- `/api/analytics.js` 返回 `200` 和 JavaScript 内容，提供第 22 关线索。
-- 兼容入口 `9443` 仍允许页面跨源读取正式响应。该入口对未知路径返回 `404`，对不允许的方法返回 `405`，未处理异常返回 `500`。
+- `GET /api/21` 先发送 `103 Early Hints`，其中的 `Link` 为 `<guest-guide.md>; rel=preload; as=fetch`。短暂等待后返回 `200` 和 JSON，`message` 为「未查询到今晚的演出安排。」。生产 Nginx 在主站 `443` 上向 HTTP/2 客户端转发临时响应。
+- `GET /api/guest-guide.md` 返回 `200` 和 UTF-8 Markdown，包含国际宾客厅的入口。客户端可以手动请求 `Link` 指向的资源。
 
 ## 会话与存档
 
