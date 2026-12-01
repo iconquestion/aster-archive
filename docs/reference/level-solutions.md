@@ -786,34 +786,34 @@ console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
 ### 实现方式
 
 - 接待厅的终端通过当前站点请求 `/api/21`，查询今晚的演出安排。
-- 服务端先发送 `103 Early Hints`，提示客户端有一份宾客导览。
+- 服务端先发送 `103 Early Hints`，提示客户端有一份序曲文本。
 
   ```http
-  Link: <guest-guide.md>; rel=preload; as=fetch
+  Link: </21-t8d0v9c2c4/overture.txt>; rel=preload; as=fetch
   ```
 
-- 短暂等待后，服务端返回 `200`，终端显示「未查询到今晚的演出安排。」。
+- 短暂等待后，服务端返回 `200`，终端提示未查询到今晚的演出安排。
 
 ### 解题步骤
 
 1. 用能显示临时响应的 HTTP/2 客户端请求 `https://www.iconquestion.com/api/21`。
-2. 查看 `200` 前的 `103` 和其中的 `Link`，再手动访问同源 `/api/guest-guide.md`。
-3. 打开 Markdown 中的「国际宾客厅」链接，进入下一关。
+2. 查看 `200` 前的 `103` 和其中的 `Link`，再手动访问同源的序曲文本。
+3. 根据文本末尾的「国际宾客厅」入口进入下一关。
 
 ### PoC
 
-用支持 HTTP/2 的 curl 请求线上主站，查看 `103` 的 `Link` 和最终状态，再读取导览。
+用支持 HTTP/2 的 curl 请求线上主站，查看 `103` 的 `Link` 和最终状态，再读取序曲文本。
 
 ```sh
 curl --http2 -i https://www.iconquestion.com/api/21
-curl --http2 https://www.iconquestion.com/api/guest-guide.md
+curl --http2 https://www.iconquestion.com/21-t8d0v9c2c4/overture.txt
 ```
 
 本地启动后，从 `8080` 的 HTTP 入口验证同样的响应顺序和资源路径。 [本地运行](../../README.md#本地运行)
 
 ```sh
 curl -i http://localhost:8080/api/21
-curl http://localhost:8080/api/guest-guide.md
+curl http://localhost:8080/21-t8d0v9c2c4/overture.txt
 ```
 
 ### 答案

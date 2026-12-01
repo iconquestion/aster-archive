@@ -56,10 +56,10 @@
 
 `GET` 和 `HEAD` 响应带 `Vary: Origin`，仅在请求来源匹配 `APP_ORIGIN` 时附加 `Access-Control-Allow-Origin`。普通 `OPTIONS` 返回 `204` 和 `Allow: GET, HEAD, OPTIONS`。来自 `APP_ORIGIN`、请求 `GET` 或 `HEAD` 且无需额外请求头许可的预检返回 `204` 和跨源许可。其余预检返回 `403`。
 
-### `GET /api/21` 与 `GET /api/guest-guide.md`
+### `GET /api/21` 与序曲文本
 
-- `GET /api/21` 由共用的 Express 应用处理。先发送 `103 Early Hints`，其中的 `Link` 为 `<guest-guide.md>; rel=preload; as=fetch`。短暂等待后返回 `200` 和 JSON，`message` 为「未查询到今晚的演出安排。」。生产 Nginx 通过 HTTP/1.1 请求 Node 的 `8080` 监听器，在主站 `443` 上向 HTTP/2 客户端转发临时响应。
-- `GET /api/guest-guide.md` 返回 `200` 和 UTF-8 Markdown，包含国际宾客厅的入口。客户端可以手动请求 `Link` 指向的资源。
+- `GET /api/21` 由共用的 Express 应用处理。先发送 `103 Early Hints`，其中的 `Link` 为 `</21-t8d0v9c2c4/overture.txt>; rel=preload; as=fetch`。短暂等待后返回 `200` 和 JSON，`message` 提示未查询到今晚的演出安排。生产 Nginx 通过 HTTP/1.1 请求 Node 的 `8080` 监听器，在主站 `443` 上向 HTTP/2 客户端转发临时响应。
+- `GET /21-t8d0v9c2c4/overture.txt` 返回 `200` 和 UTF-8 文本，包含国际宾客厅的入口。客户端可以手动请求 `Link` 指向的静态资源。
 
 ## 会话与存档
 

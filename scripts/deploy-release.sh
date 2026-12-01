@@ -57,10 +57,15 @@ wait_ready() {
 }
 
 smoke_level21() {
-  local target="$1" filename=guest-guide.md preload=fetch media=text/markdown
-  if [[ ! -f "$root/$target/src/levels/21/guest-guide.md" ]]; then
+  local target="$1" filename=guest-guide.md resource=/api/guest-guide.md preload=fetch media=text/markdown
+  if [[ -f "$root/$target/public/21-t8d0v9c2c4/overture.txt" ]]; then
+    filename=/21-t8d0v9c2c4/overture.txt
+    resource="$filename"
+    media=text/plain
+  elif [[ ! -f "$root/$target/src/levels/21/guest-guide.md" ]]; then
     # Preserve the smoke check for the previous same-origin release on rollback.
     filename=analytics.js
+    resource=/api/analytics.js
     preload=script
     media=application/javascript
   fi
@@ -77,7 +82,7 @@ smoke_level21() {
 
   local resource_response
   resource_response=$(curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
-    "https://$host/api/$filename" -w '%{http_code} %{content_type}' -o "$work/hint-resource.body") &&
+    "https://$host$resource" -w '%{http_code} %{content_type}' -o "$work/hint-resource.body") &&
     [[ "$resource_response" == "200 $media"* && -s "$work/hint-resource.body" ]]
 }
 
