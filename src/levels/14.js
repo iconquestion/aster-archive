@@ -13,29 +13,21 @@ function attachAuthChallenge(res) {
 }
 
 router.post('/login', (req, res) => {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Basic ')) {
-    attachAuthChallenge(res);
-    // 用通用缺参提示，把认证方式的线索留在响应头。
-    return res.status(401).json({
-      message: '缺少用户名或密码',
-    });
-  }
-
-  const base64Credentials = authHeader.split(' ')[1];
-  const credentials = Buffer.from(base64Credentials, 'base64').toString(
-    'utf-8'
-  );
-  const [username, password] = credentials.split(':');
-
-  if (!username || !password) {
+  const authHeader = req.get('Authorization') ?? '';
+  const encoded = /^Basic +([A-Za-z0-9+/]+={0,2})$/i.exec(authHeader)?.[1];
+  const credentials = encoded
+    ? Buffer.from(encoded, 'base64').toString('utf8')
+    : '';
+  const separator = credentials.indexOf(':');
+  if (separator <= 0 || separator === credentials.length - 1) {
     attachAuthChallenge(res);
     return res.status(401).json({
       message: '缺少用户名或密码',
     });
   }
 
+  const username = credentials.slice(0, separator);
+  const password = credentials.slice(separator + 1);
   if (username !== 'admin') {
     attachAuthChallenge(res);
     return res.status(401).json({

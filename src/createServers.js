@@ -2,6 +2,8 @@ const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
+const FORCED_CLEANUP_TIMEOUT_MS = 1000;
+
 function createServers({
   app,
   level15,
@@ -84,24 +86,39 @@ function createServers({
   async function drain() {
     // 先等正在绑定的操作结束，避免监听器在回滚之后才打开。
     await bindings;
-    const draining = Promise.all([
+    const draining = Promise.allSettled([
       ...listeners.map(({ server }) => closeListener(server)),
       level15.close(),
-    ]);
-    let timer;
-    const deadline = new Promise((resolve) => {
-      timer = setTimeout(() => {
-        logger.warn(`Shutdown deadline reached after ${shutdownTimeoutMs} ms`);
-        resolve();
-      }, shutdownTimeoutMs);
+    ]).then(async (results) => {
+      // 监听器和 WebSocket 服务关闭后，仍可能有 socket 的 close 事件待派发。
+      await Promise.all(
+        [...sockets].map(
+          (socket) => new Promise((resolve) => socket.once('close', resolve))
+        )
+      );
+      const failed = results.find(({ status }) => status === 'rejected');
+      if (failed) throw failed.reason;
+    });
+
+    const force = setTimeout(() => {
+      logger.warn(`Shutdown deadline reached after ${shutdownTimeoutMs} ms`);
+      // closeAllConnections() 不覆盖已升级的连接和未完成的 TLS 握手。
+      for (const socket of sockets) socket.destroy();
+    }, shutdownTimeoutMs);
+    let timeout;
+    const deadline = new Promise((_, reject) => {
+      timeout = setTimeout(() => {
+        reject(
+          new Error('Shutdown cleanup did not complete after forced close')
+        );
+      }, shutdownTimeoutMs + FORCED_CLEANUP_TIMEOUT_MS);
     });
 
     try {
       await Promise.race([draining, deadline]);
     } finally {
-      clearTimeout(timer);
-      // closeAllConnections() 不覆盖已升级的连接和未完成的 TLS 握手。
-      for (const socket of sockets) socket.destroy();
+      clearTimeout(force);
+      clearTimeout(timeout);
     }
   }
 
