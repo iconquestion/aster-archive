@@ -18,7 +18,7 @@ Aster Archive 是一个 Web 闯关游戏，风格接近小型 WebCTF。你需要
 
 游玩第 20 关前，分别运行两次 `openssl rand -hex 32`，将结果填入 `config/.env` 的 `WORDLE_JWT_SECRET` 和 `WORDLE_ANSWER_SECRET`。
 
-本地 HTTP 和 HTTPS 默认监听 `8080` 和 `8443`。第 17 关在本地请求同源接口，从生产主站打开时请求 HTTPS `8443`。第 21 关从当前入口查询演出安排，由同一应用发送 `103 Early Hints`。线上 HTTP/2 由主站 Nginx 提供。
+本地 HTTP 和 HTTPS 默认监听 `8080` 和 `8443`。第 17 关在本地请求同源接口，从生产主站打开时请求 HTTPS `8443`。第 21 关从当前入口查询演出安排，由同一应用发送 `103 Early Hints`。第 26 关从 `8080` 页面跨源访问 HTTPS `8443`，浏览器需要信任该端口使用的证书。线上 HTTP/2 由主站 Nginx 提供。
 
 <details>
 <summary>生成本地 TLS 证书</summary>

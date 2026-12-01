@@ -3,175 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/bootstrap/dist/css/bootstrap.css" />
+    <link rel="stylesheet" href="/css/challenge-theme.css" />
     <title>25 - Redacted</title>
     <style>
-      :root {
-        --bg: #07131d;
-        --panel: rgba(7, 20, 30, 0.92);
-        --ink: #dceff7;
-        --muted: #86a6b5;
-        --accent: #53d2b8;
-        --warning: #ffd166;
-        --grid: rgba(83, 210, 184, 0.08);
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        color: var(--ink);
-        font-family: 'IBM Plex Mono', 'Fira Code', 'Source Code Pro', monospace;
-        background:
-          linear-gradient(135deg, rgba(83, 210, 184, 0.06), transparent 36%),
-          radial-gradient(
-            circle at top,
-            rgba(255, 209, 102, 0.1),
-            transparent 35%
-          ),
-          var(--bg);
-      }
-
-      body::before {
-        content: '';
-        position: fixed;
-        inset: 0;
-        background:
-          linear-gradient(var(--grid) 1px, transparent 1px),
-          linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-        background-size: 32px 32px;
-        pointer-events: none;
-      }
-
-      main {
-        position: relative;
-        width: min(980px, calc(100vw - 32px));
-        margin: 32px auto;
-      }
-
-      .frame {
-        overflow: hidden;
-        border: 1px solid rgba(134, 166, 181, 0.22);
-        border-radius: 24px;
-        background: var(--panel);
-        backdrop-filter: blur(12px);
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.32);
-      }
-
-      .hero {
-        padding: 28px;
-        border-bottom: 1px solid rgba(134, 166, 181, 0.14);
-      }
-
-      .eyebrow,
-      .section-title {
-        color: var(--warning);
-        font-size: 0.82rem;
-        letter-spacing: 0.12em;
-      }
-
-      .hero h1 {
-        margin: 8px 0 12px;
-        font-size: clamp(1.8rem, 4vw, 2.8rem);
-        letter-spacing: 0.04em;
-      }
-
-      .hero p,
-      .hint,
-      .record-meta,
-      .hidden-length {
-        color: var(--muted);
-        line-height: 1.7;
-      }
-
-      .hero p {
-        max-width: 680px;
-        margin: 0;
-      }
-
-      .content {
-        padding: 24px 28px 32px;
-      }
-
-      .section-title {
-        margin: 0 0 14px;
-      }
-
-      .records {
-        display: grid;
-        gap: 14px;
-      }
-
-      .record {
-        padding: 18px;
-        border: 1px solid rgba(134, 166, 181, 0.18);
-        border-radius: 16px;
-        background: rgba(255, 255, 255, 0.025);
-      }
-
-      .record-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .record-title {
-        margin: 0 0 5px;
-        font-size: 1.05rem;
-      }
-
-      .record-meta {
-        margin: 0;
-        font-size: 0.86rem;
-      }
-
-      .record-data {
-        margin: 16px 0 0;
-        padding: 14px;
-        border-radius: 10px;
-        background: rgba(0, 0, 0, 0.22);
-        overflow-wrap: anywhere;
-        white-space: pre-wrap;
-      }
-
-      .hidden-length {
-        margin: 8px 0 0;
-        font-size: 0.86rem;
-      }
-
-      button {
-        font: inherit;
-        cursor: pointer;
-      }
-
       .eye-button {
-        display: grid;
-        flex: 0 0 auto;
-        place-items: center;
-        width: 42px;
-        height: 42px;
-        border: 1px solid rgba(134, 166, 181, 0.25);
-        border-radius: 12px;
-        color: var(--accent);
-        background: rgba(83, 210, 184, 0.07);
-      }
-
-      .eye-button:hover:not(:disabled) {
-        background: rgba(83, 210, 184, 0.16);
-      }
-
-      .eye-button:disabled,
-      #retry:disabled {
-        opacity: 0.5;
-        cursor: wait;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        padding: 0.5rem;
       }
 
       .eye-button svg {
-        width: 22px;
-        height: 22px;
+        width: 1.25rem;
+        height: 1.25rem;
         fill: none;
         stroke: currentColor;
         stroke-width: 1.8;
@@ -179,72 +26,67 @@
         stroke-linejoin: round;
       }
 
-      .message {
-        min-height: 1.7em;
-        margin: 16px 0 0;
-        color: var(--muted);
+      .record-data {
+        min-height: 0;
+        overflow-wrap: anywhere;
       }
 
-      .message.error {
-        color: #ffd7d7;
-      }
-
-      #retry {
-        margin-top: 10px;
-        padding: 9px 14px;
-        border: 1px solid rgba(134, 166, 181, 0.25);
-        border-radius: 10px;
-        color: var(--ink);
-        background: rgba(255, 255, 255, 0.08);
-      }
-
-      .hint {
-        margin-top: 20px;
-      }
-
-      .hint summary {
-        cursor: pointer;
-        color: var(--accent);
-      }
-
-      @media (max-width: 600px) {
-        main {
-          margin: 16px auto;
-        }
-
-        .hero,
-        .content {
-          padding: 20px;
-        }
+      .status-message {
+        min-height: 1.8em;
       }
     </style>
   </head>
 
-  <body>
-    <main>
-      <section class="frame">
-        <header class="hero">
-          <span class="eyebrow">ASTER ARCHIVE / ACCESS RECORD</span>
-          <h1>25 - Redacted（已脱敏）</h1>
-          <p>
-            馆内档案按密级提供阅览。内容默认收起，部分卷宗的公开申请会被安全策略拒绝；
-            隐去的文字仍会留下长度记录。
-          </p>
-        </header>
+  <body class="challenge-page">
+    <main class="page-shell container py-5">
+      <div class="row justify-content-center">
+        <div class="col-12 col-lg-9 col-xl-8">
+          <section class="card puzzle-card shadow-sm">
+            <div class="card-body p-4 p-md-5 puzzle-copy">
+              <h1 class="display-6 fw-bold mb-3">
+                25 - Redacted <span class="text-nowrap">（已脱敏）</span>
+              </h1>
+              <p class="text-secondary mb-2">
+                你在档案馆的走廊尽头发现了一台档案检索终端。屏幕上陈列着几份不同密级的档案，正文均已被隐去。
+              </p>
+              <p class="text-secondary mb-2">
+                你试着翻阅这些档案，发现其中大部分都可以正常展开，唯独一份绝密档案始终拒绝你的访问。奇怪的是，即使正文不可见，终端仍然准确地标注着它的字数。
+              </p>
+              <p class="text-secondary mb-0">
+                下面一行小字写着：系统受到严格保护，敏感信息将被进行必要的加密解密和脱敏处理。
+              </p>
 
-        <section class="content" aria-labelledby="list-title">
-          <h2 class="section-title" id="list-title">档案目录</h2>
-          <div class="records" id="records"></div>
-          <p class="message" id="message" role="status" aria-live="polite">
-            正在准备档案视图……
-          </p>
-          <button id="retry" type="button" hidden>重试</button>
-          <details class="hint">
-            <summary>Hint</summary>
-            <p>试着反复开合普通档案，再观察同一份请求在不同状态下的内容。</p>
-          </details>
-        </section>
-      </section>
+              <section class="mt-4" aria-labelledby="list-title">
+                <h2 class="h4 fw-semibold mb-3" id="list-title">档案目录</h2>
+                <div class="d-grid gap-3" id="records"></div>
+                <p
+                  class="status-message small text-secondary mt-3 mb-0"
+                  id="message"
+                  role="status"
+                  aria-live="polite"
+                >
+                  正在准备档案视图……
+                </p>
+                <button
+                  id="retry"
+                  class="btn btn-outline-primary mt-2"
+                  type="button"
+                  hidden
+                >
+                  重试
+                </button>
+              </section>
+
+              <div class="hint-panel mt-4">
+                <details>
+                  <summary>Hint</summary>
+                  <p class="mb-0">究竟是谁在其中作祟，却又隐去行踪？</p>
+                </details>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
 
     <script>
@@ -252,12 +94,14 @@
       const messageElement = document.getElementById('message');
       const retryButton = document.getElementById('retry');
       const tabKey = 'level-25-redacted-tab';
+      const recordIds = ['AR-018', 'AR-042', 'AR-079'];
       let connected = false;
       let connecting = null;
 
       function setMessage(message, isError = false) {
         messageElement.textContent = message;
-        messageElement.classList.toggle('error', isError);
+        messageElement.classList.toggle('text-danger', isError);
+        messageElement.classList.toggle('text-secondary', !isError);
       }
 
       function setBusy(busy) {
@@ -283,8 +127,11 @@
         });
       }
 
-      function waitForController() {
-        if (navigator.serviceWorker.controller) {
+      function waitForController(previous) {
+        if (
+          navigator.serviceWorker.controller &&
+          navigator.serviceWorker.controller !== previous
+        ) {
           return Promise.resolve(navigator.serviceWorker.controller);
         }
         return new Promise((resolve, reject) => {
@@ -296,7 +143,12 @@
             reject(new Error('档案视图未能及时准备好，请重试。'));
           }, 10000);
           function onChange() {
-            if (!navigator.serviceWorker.controller) return;
+            if (
+              !navigator.serviceWorker.controller ||
+              navigator.serviceWorker.controller === previous
+            ) {
+              return;
+            }
             clearTimeout(timer);
             navigator.serviceWorker.removeEventListener(
               'controllerchange',
@@ -311,63 +163,84 @@
         });
       }
 
-      function render(records) {
-        recordsElement.replaceChildren();
-        for (const record of records) {
-          const article = document.createElement('article');
-          article.className = 'record';
-          article.dataset.id = record.id;
+      function createRecord(record) {
+        const article = document.createElement('article');
+        article.className = 'record list-surface';
+        article.dataset.id = record.id;
 
-          const header = document.createElement('div');
-          header.className = 'record-header';
-          const heading = document.createElement('div');
-          const title = document.createElement('h3');
-          title.className = 'record-title';
-          title.textContent = record.name;
-          const meta = document.createElement('p');
-          meta.className = 'record-meta';
-          meta.textContent = `编号 ${record.id} / 密级 ${record.classification}`;
-          heading.append(title, meta);
+        const header = document.createElement('div');
+        header.className =
+          'd-flex align-items-start justify-content-between gap-3';
+        const heading = document.createElement('div');
+        const title = document.createElement('h3');
+        title.className = 'h5 fw-semibold mb-1';
+        title.textContent = record.name;
+        const meta = document.createElement('p');
+        meta.className = 'small text-secondary mb-0';
+        meta.textContent = `编号 ${record.id} / 密级 ${record.classification}`;
+        heading.append(title, meta);
 
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'eye-button';
-          button.setAttribute(
-            'aria-label',
-            `${record.hidden ? '显示' : '隐藏'}${record.name}`
-          );
-          button.setAttribute('aria-pressed', String(!record.hidden));
-          button.title = record.hidden ? '显示内容' : '隐藏内容';
-          button.innerHTML = record.hidden
-            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A11.7 11.7 0 0112 5c5.2 0 8.5 4.1 9.5 7a12.8 12.8 0 01-2.6 3.8M6.3 6.3A13.4 13.4 0 002.5 12c1 2.9 4.3 7 9.5 7 1.2 0 2.3-.2 3.3-.6"/></svg>'
-            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C3.5 9.1 6.8 5 12 5s8.5 4.1 9.5 7c-1 2.9-4.3 7-9.5 7S3.5 14.9 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-          button.addEventListener('click', () => {
-            void changeVisibility(record.id, record.hidden);
-          });
-          header.append(heading, button);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline-primary eye-button flex-shrink-0';
+        button.setAttribute(
+          'aria-label',
+          `${record.hidden ? '显示' : '隐藏'}${record.name}`
+        );
+        button.setAttribute('aria-pressed', String(!record.hidden));
+        button.title = record.hidden ? '显示内容' : '隐藏内容';
+        button.innerHTML = record.hidden
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A11.7 11.7 0 0112 5c5.2 0 8.5 4.1 9.5 7a12.8 12.8 0 01-2.6 3.8M6.3 6.3A13.4 13.4 0 002.5 12c1 2.9 4.3 7 9.5 7 1.2 0 2.3-.2 3.3-.6"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C3.5 9.1 6.8 5 12 5s8.5 4.1 9.5 7c-1 2.9-4.3 7-9.5 7S3.5 14.9 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+        button.addEventListener('click', () => {
+          void changeVisibility(record.id, record.hidden);
+        });
+        header.append(heading, button);
 
-          const data = document.createElement('p');
-          data.className = 'record-data';
-          data.textContent = record.data;
-          article.append(header, data);
-          if (record.hidden) {
-            const length = document.createElement('p');
-            length.className = 'hidden-length';
-            length.textContent = `已隐藏 ${record.hiddenLength} 个字符`;
-            article.append(length);
-          }
-          recordsElement.append(article);
+        const data = document.createElement('p');
+        data.className = 'record-data result-panel mt-3';
+        data.textContent = record.data;
+        article.append(header, data);
+        if (record.hidden) {
+          const length = document.createElement('p');
+          length.className = 'hidden-length small text-secondary mt-2 mb-0';
+          length.textContent = `已隐藏 ${record.hiddenLength} 个字符`;
+          article.append(length);
         }
+        return article;
       }
 
-      async function refreshRecords() {
-        const response = await fetch('/api/25');
+      function render(records) {
+        recordsElement.replaceChildren(...records.map(createRecord));
+      }
+
+      async function readRecord(id) {
+        const response = await fetch(`/api/25?id=${encodeURIComponent(id)}`);
         if (!response.ok) throw new Error('无法读取档案，请稍后重试。');
-        const body = await response.json();
-        render(body.records);
+        return response.json();
       }
 
-      async function connect() {
+      async function refreshRecords(controller) {
+        const records = [];
+        for (const id of recordIds) {
+          const body = await readRecord(id);
+          if (controller !== navigator.serviceWorker.controller) {
+            throw new Error('档案视图已更新，请重试。');
+          }
+          records.push(body.record);
+        }
+        render(records);
+      }
+
+      function updateRecord(record) {
+        const current = Array.from(recordsElement.children).find(
+          (element) => element.dataset.id === record.id
+        );
+        if (!current) throw new Error('未找到该档案。');
+        current.replaceWith(createRecord(record));
+      }
+
+      async function connect(loadRecords = true) {
         if (connecting) return connecting;
         connecting = (async () => {
           connected = false;
@@ -405,9 +278,16 @@
             }
             if (controller !== navigator.serviceWorker.controller) continue;
             if (!result.ok) throw new Error(result.message);
+            if (result.protocol !== 5) {
+              await waitForController(controller);
+              continue;
+            }
             sessionStorage.setItem(tabKey, result.tabId);
-            await refreshRecords();
-            if (controller !== navigator.serviceWorker.controller) continue;
+            if (loadRecords) await refreshRecords(controller);
+            if (controller !== navigator.serviceWorker.controller) {
+              if (loadRecords) throw new Error('档案视图已更新，请重试。');
+              continue;
+            }
             connected = true;
             setMessage('');
             return;
@@ -438,11 +318,14 @@
             visible,
           });
           if (controller !== navigator.serviceWorker.controller) {
-            await connect();
+            await connect(false);
+            if (!connected) return;
+          }
+          if (!result.ok) {
+            setMessage(result.message, true);
             return;
           }
-          await refreshRecords();
-          if (!result.ok) setMessage(result.message, true);
+          updateRecord(result.record);
         } catch (error) {
           setMessage(error.message || '操作失败，请稍后重试。', true);
         } finally {
@@ -453,7 +336,7 @@
       retryButton.addEventListener('click', () => void connect());
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (connected) void connect();
+          if (connected) void connect(false);
         });
       }
       // Remove only the obsolete snapshot belonging to the previous puzzle.

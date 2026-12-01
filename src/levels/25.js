@@ -1,7 +1,9 @@
-/** 第 25 关档案接口：服务端始终返回完整档案。 */
+/** 第 25 关档案接口：服务端返回可由 Service Worker 还原的完整档案。 */
+const { createCipheriv, randomBytes } = require('node:crypto');
 const express = require('express');
 
 const router = express.Router();
+const dataKey = Buffer.from('aster-archive-level25-view-key!!');
 
 const records = [
   {
@@ -24,8 +26,26 @@ const records = [
   },
 ];
 
-router.get('/', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ records });
+router.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (typeof req.query.id !== 'string' || !req.query.id) {
+    return res.status(400).json({ message: '请提供档案编号。' });
+  }
+
+  const record = records.find((item) => item.id === req.query.id);
+  if (!record) return res.status(404).json({ message: '未找到该档案。' });
+
+  // The key is shared with the worker for the puzzle, not access control.
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', dataKey, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(JSON.stringify(record), 'utf8'),
+    cipher.final(),
+  ]);
+  const data = Buffer.concat([iv, encrypted, cipher.getAuthTag()]).toString(
+    'base64'
+  );
+  return res.json({ data });
 });
 
 module.exports = router;

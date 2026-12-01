@@ -1,12 +1,49 @@
-/* global Headers, Response, URL, caches, crypto, fetch, self */
+/* global Headers, Response, TextDecoder, TextEncoder, URL, atob, caches, crypto, fetch, self */
 const STATE_CACHE = 'level-25-redacted-v1';
 const LEGACY_CACHE = 'level-25-terminal-v1';
 const LEVEL_PREFIX = '/25-v5f2b5h0e9/';
 const API_PATH = '/api/25';
+const DATA_KEY = 'aster-archive-level25-view-key!!';
 const STATE_TTL = 7 * 24 * 60 * 60 * 1000;
 
-// Message operations are serialized so two copies of a tab cannot claim one state.
-let pendingMessage = Promise.resolve();
+// Both messages and responses update per-tab state, so serialize their writes.
+let pendingState = Promise.resolve();
+
+function withState(operation) {
+  const task = pendingState.then(operation);
+  pendingState = task.catch(() => {});
+  return task;
+}
+
+async function decryptRecord(data) {
+  const bytes = Uint8Array.from(atob(data), (character) =>
+    character.charCodeAt(0)
+  );
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(DATA_KEY),
+    'AES-GCM',
+    false,
+    ['decrypt']
+  );
+  const plaintext = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: bytes.subarray(0, 12) },
+    key,
+    bytes.subarray(12)
+  );
+  return JSON.parse(new TextDecoder().decode(plaintext));
+}
+
+function redactRecord(record, visible) {
+  const hidden =
+    record.classification === '绝密' || !visible.includes(record.id);
+  return {
+    ...record,
+    data: hidden ? '***' : record.data,
+    hidden,
+    hiddenLength: hidden ? Array.from(record.data).length : null,
+  };
+}
 
 function stateKey(tabId) {
   return new URL(`__redacted_state__/${tabId}`, self.registration.scope).href;
@@ -72,23 +109,19 @@ async function initialize(clientId, requestedTabId) {
   state.clientId = clientId;
   state.updatedAt = Date.now();
   await writeState(cache, state);
-  return { ok: true, tabId: state.tabId };
+  return { ok: true, tabId: state.tabId, protocol: 5 };
 }
 
 async function updatePreference(clientId, id, visible) {
   const cache = await caches.open(STATE_CACHE);
   const state = await findClientState(cache, clientId);
   if (!state || typeof id !== 'string' || typeof visible !== 'boolean') {
-    throw new Error('档案视图尚未准备好。');
+    throw new Error('档案视图尚未准备好，请刷新页面。');
   }
 
-  // The worker checks the classification from the original response itself;
-  // the page supplies only the record ID and the requested preference.
-  const response = await fetch(API_PATH, { cache: 'no-store' });
-  if (!response.ok) throw new Error('无法读取档案，请稍后重试。');
-  const { records } = await response.json();
-  const record = records.find((item) => item.id === id);
-  if (!record) throw new Error('未找到该档案。');
+  const encrypted = state.encryptedRecords?.[id];
+  if (!encrypted) throw new Error('档案视图已失效，请刷新页面。');
+  const record = await decryptRecord(encrypted);
   if (visible && record.classification === '绝密') {
     return { ok: false, message: '安全策略拒绝公开该档案' };
   }
@@ -99,7 +132,7 @@ async function updatePreference(clientId, id, visible) {
   state.visible = [...preferences];
   state.updatedAt = Date.now();
   await writeState(cache, state);
-  return { ok: true };
+  return { ok: true, record: redactRecord(record, state.visible) };
 }
 
 self.addEventListener('install', (event) => {
@@ -123,7 +156,7 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  const task = pendingMessage.then(async () => {
+  const task = withState(async () => {
     try {
       let result;
       if (event.data?.type === 'initialize') {
@@ -142,7 +175,6 @@ self.addEventListener('message', (event) => {
       port.postMessage({ ok: false, message: error.message });
     }
   });
-  pendingMessage = task.catch(() => {});
   event.waitUntil(task);
 });
 
@@ -161,20 +193,29 @@ self.addEventListener('fetch', (event) => {
       const response = await fetch(event.request);
       if (!response.ok) return response;
 
-      const body = await response.clone().json();
-      const cache = await caches.open(STATE_CACHE);
-      const state = await findClientState(cache, event.clientId);
-      const visible = new Set(state?.visible ?? []);
-      body.records = body.records.map((record) => {
-        const hidden =
-          record.classification === '绝密' || !visible.has(record.id);
-        return {
-          ...record,
-          data: hidden ? '***' : record.data,
-          hidden,
-          hiddenLength: hidden ? Array.from(record.data).length : null,
+      const { data } = await response.clone().json();
+      const record = await decryptRecord(data);
+      const body = {};
+      const state = await withState(async () => {
+        const cache = await caches.open(STATE_CACHE);
+        const current = await findClientState(cache, event.clientId);
+        if (!current) return null;
+
+        current.encryptedRecords = {
+          ...current.encryptedRecords,
+          [record.id]: data,
         };
+        if (
+          record.classification === '绝密' &&
+          current.visible.includes(record.id)
+        ) {
+          current.visible = current.visible.filter((id) => id !== record.id);
+          body.message = '安全策略拒绝公开该档案';
+        }
+        await writeState(cache, current);
+        return current;
       });
+      body.record = redactRecord(record, state?.visible ?? []);
 
       const headers = new Headers(response.headers);
       headers.delete('Content-Length');

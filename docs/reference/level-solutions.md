@@ -1,6 +1,6 @@
 # Solutions
 
-> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification. It currently stops at level 25; the level 26 solution is a known, planned addition.
+> **Reference / spoilers.** This is an implementation-era solution record, not a current product or system specification.
 
 本文档为关卡题解，说明每一关的当前实现、解法和设计目标。
 
@@ -956,29 +956,66 @@ curl http://localhost:8080/21-t8d0v9c2c4/overture.txt
 
 ### 设计目标
 
-通过普通档案可逆的隐藏状态、绝密档案的拒绝提示和真实字符长度，发现完整数据已由服务端返回，只是在浏览器内部的响应中被替换。
+通过普通档案可逆的隐藏状态、绝密档案的拒绝提示和真实字符长度，发现档案在 Service Worker 中被还原和替换。
 
 ### 实现方式
 
-- `GET /api/25` 返回所有档案的完整 `data`，不需要登录，也没有服务端脱敏或会话。
-- 本关目录内的 Service Worker 拦截受控页面发出的同源 `GET /api/25`，根据标签页偏好修改响应；绝密档案始终被替换为 `***`。隐藏长度按原文的 Unicode 码点计算。
-- 页面只发送切换请求、等待确认后重新请求并渲染。各标签页的偏好由 Worker 存储，刷新和 Worker 重启后恢复；新标签页互不影响。
+- `GET /api/25?id=<档案编号>` 将整份档案用 AES-256-GCM 加密，返回的 JSON 只包含 Base64 编码的 `data`。接口不需要登录，也没有服务端脱敏或会话。
+- 本关目录内的 Service Worker 拦截受控页面发出的同源请求，解密档案并根据标签页偏好修改响应；绝密档案正文始终被替换为 `***`。隐藏长度按原文的 Unicode 码点计算。
+- 页面首次按编号分别请求三份档案，Worker 缓存密文；切换时页面发送偏好，由 Worker 使用缓存更新对应档案，不发起接口请求。各标签页的偏好由 Worker 存储，刷新和 Worker 重启后恢复；新标签页互不影响。
 
 ### 解题步骤
 
-1. 打开本关，观察每份档案默认显示 `***` 和隐藏字符数。打开普通档案后再关闭，比较相同请求的结果：在本关页面控制台反复运行 `await (await fetch('/api/25')).json()`。
+1. 打开本关，观察每份档案默认显示 `***` 和隐藏字符数。在页面控制台运行 `await (await fetch('/api/25?id=AR-018')).json()`；打开普通档案后再次运行，关闭后再运行，比较不同状态下的结果。
 2. 尝试打开绝密档案，注意请求被安全策略拒绝，内容仍是 `***`，但隐藏字符数是真实长度。
-3. 在浏览器开发者工具的 Application / Service Workers 中检查本关的注册及其脚本。可以临时选择 **Bypass for network** 后重新请求，或在网络面板查看原始网络响应；操作完成后恢复该选项。浏览器版本的显示方式可能不同。
-4. 也可以使用外部 HTTP 客户端直接请求 `/api/25`，查看绝密档案的完整 `data`。下一关入口是该字段中的路径。
+3. 在浏览器开发者工具的 Application / Service Workers 中检查本关的注册及其脚本。网络响应里的 `data` 经过加密；在 Worker 的 `decryptRecord` 和脱敏逻辑处检查内容，或在 Worker 的控制台使用下方代码还原绝密档案。下一关入口在还原后的文本中。
 
 ### PoC
 
-```sh
-curl https://www.iconquestion.com/api/25
+在本关 Service Worker 的控制台执行：
+
+```js
+const { data } = await (await fetch('/api/25?id=AR-079')).json();
+await decryptRecord(data);
 ```
 
-在本地运行时，将域名替换为本地服务地址。返回 JSON 中 `classification` 为 `绝密` 的档案包含答案。
+这一步在 Worker 中直接请求加密后的档案，再使用 Worker 已有的函数还原内容。
 
 ### 答案
 
 `26-h7m2q9x4pl`
+
+## 26 · 远程档案移交
+
+### 设计目标
+
+通过真实的跨源请求观察预检和简单请求的区别，再区分脚本可读取的响应头与原始 HTTP 响应头。
+
+### 解题步骤
+
+1. 从生产主站 `443` 打开本关。页面提交 JSON 到同一主机的 HTTPS `8443`；端口不同，浏览器将它视为跨源请求。本地从 `http://localhost:8080/26-h7m2q9x4pl/` 进入，先确保浏览器信任 `8443` 的证书。
+2. 点击提交并检查网络面板。浏览器先发出 OPTIONS 预检；响应允许 POST，却没有允许 `Content-Type` 请求头，因此预检失败，实际 POST 不会发出。
+3. 在本关页面的控制台以表单方式重新提交，读取成功的 JSON 正文：
+
+   ```js
+   const response = await fetch(transferEndpoint, {
+     method: 'POST',
+     body: new URLSearchParams({ archiveId: 'AR-026' }),
+   });
+   console.log(await response.json());
+   console.log(response.headers.get('X-Archive-Receipt')); // null
+   ```
+
+   这里的表单请求符合简单请求条件；浏览器可读取正文，但服务端没有向脚本暴露自定义回执头。
+
+4. 在网络面板中查看该 POST 的原始响应头，找到 `X-Archive-Receipt`。也可以用非浏览器客户端直接查看：
+
+   ```sh
+   curl -i --data-urlencode 'archiveId=AR-026' https://www.iconquestion.com:8443/api/26
+   ```
+
+   本地将地址换成 HTTPS `8443` 入口，并使用受信任的证书。
+
+### 答案
+
+`27-q8v6j6d6d4`（第 27 关页面待补）
