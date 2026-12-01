@@ -78,6 +78,7 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use('/api/20', createLevel20Router({ ...wordle, appOrigin }));
   app.use('/api', require('./levels/21').router);
   app.use('/api/22', require('./levels/22'));
+  app.use('/api/23', require('./levels/23'));
   app.use('/api/25', require('./levels/25'));
   app.use('/api/26', require('./levels/26'));
 
