@@ -53,6 +53,33 @@ wait_ready() {
   return 1
 }
 
+smoke_level21() {
+  local target="$1"
+  if [[ ! -f "$root/$target/src/levels/21.js" ]]; then
+    # Releases before the migration only serve this level on the direct port.
+    timeout 5 openssl s_client -alpn h2 -connect 127.0.0.1:9443 \
+      -servername "$host" -verify_hostname "$host" -verify_return_error \
+      </dev/null > "$work/alpn" 2>&1 &&
+      grep -q 'ALPN protocol: h2' "$work/alpn"
+    return $?
+  fi
+
+  curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
+    "https://$host/api/21" -D "$work/early-hints.headers" -o "$work/early-hints.body" &&
+    awk '
+      { sub(/\r$/, "") }
+      /^HTTP\/2 103( |$)/ { early = 1 }
+      early == 1 && tolower($0) ~ /^link: *<analytics\.js>; rel=preload; as=script$/ { link = 1 }
+      /^HTTP\/2 200( |$)/ { final = early && link; early = 0 }
+      END { exit !final }
+    ' "$work/early-hints.headers" || return 1
+
+  local script_response
+  script_response=$(curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
+    "https://$host/api/analytics.js" -w '%{http_code} %{content_type}' -o "$work/analytics.body") &&
+    [[ "$script_response" == '200 application/javascript'* && -s "$work/analytics.body" ]]
+}
+
 smoke() {
   local target="$1" media="$2"
   curl -fsS --max-time 4 --resolve "$host:443:127.0.0.1" \
@@ -72,10 +99,7 @@ smoke() {
     -D "$work/trailer.headers" -o "$work/trailer.body" &&
     grep -qi '^Trailer:' "$work/trailer.headers" &&
     grep -qi '^X-Never-Be-Apart:' "$work/trailer.body" || return 1
-  timeout 5 openssl s_client -alpn h2 -connect 127.0.0.1:9443 \
-    -servername "$host" -verify_hostname "$host" -verify_return_error \
-    </dev/null > "$work/alpn" 2>&1 &&
-    grep -q 'ALPN protocol: h2' "$work/alpn" || return 1
+  smoke_level21 "$target" || return 1
   timeout 6 node - "$root/$target" "$host" <<'JS'
 const WebSocket = require(process.argv[2] + '/node_modules/ws');
 const ws = new WebSocket('wss://' + process.argv[3] + '/api/15/challenge', {

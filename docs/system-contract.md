@@ -57,15 +57,15 @@
 
 ### `GET /api/21` 与 `GET /api/analytics.js`
 
-- 两条路径由同一独立 HTTP/2 服务提供。`/api/21` 在正式 `200` JSON 响应前发送 `103 Early Hints`，其中的 `Link` 为 `<analytics.js>; rel=preload; as=script`。正式响应含 `message`，并应允许站点主入口跨源读取。
+- 两条路径由页面所在的 Express 应用提供。`/api/21` 在正式 `200` JSON 响应前发送 `103 Early Hints`，其中的 `Link` 为 `<analytics.js>; rel=preload; as=script`。正式响应含 `message`。生产 Nginx 在主站 `443` 上向 HTTP/2 客户端转发这条临时响应。
 - `/api/analytics.js` 返回 `200` 和 JavaScript 内容，提供第 22 关线索。
-- 独立服务对未知路径返回 `404`，对不允许的方法返回 `405`，未处理异常返回 `500`。
+- 兼容入口 `9443` 仍允许页面跨源读取正式响应。该入口对未知路径返回 `404`，对不允许的方法返回 `405`，未处理异常返回 `500`。
 
 ## 会话与存档
 
 ### 第 20 关 · Wordle
 
-浏览器通过 `wordle_game` Cookie 持有游戏状态。Cookie 使用 `Path=/api/20`、`HttpOnly` 和 `SameSite=Lax`，到期时间与 JWT 的 `exp` 一致。直连 HTTPS 或代理通过 `X-Forwarded-Proto` 标明 HTTPS 时添加 `Secure`。HS256 JWT 包含 128 位随机 `game_id`（32 位十六进制字符串）、已用次数 `attempts` 和到期时间 `exp`（Unix 秒）。服务端使用独立密钥计算 `HMAC-SHA256(game_id)`，确定性派生由十个大写英文字母组成的答案，允许字母重复。
+浏览器通过 `wordle_game` Cookie 持有游戏状态。Cookie 使用 `Path=/api/20`、`HttpOnly` 和 `SameSite=Lax`，到期时间与 JWT 的 `exp` 一致。`APP_ORIGIN` 为公网 HTTPS 地址时，即使反向代理未提供 `X-Forwarded-Proto`，Cookie 也会带 `Secure`。直连 HTTPS 或代理标明 HTTPS 时也会带 `Secure`。HS256 JWT 包含 128 位随机 `game_id`（32 位十六进制字符串）、已用次数 `attempts` 和到期时间 `exp`（Unix 秒）。服务端使用独立密钥计算 `HMAC-SHA256(game_id)`，确定性派生由十个大写英文字母组成的答案，允许字母重复。
 
 | 接口                 | JSON 输入       | `200` 响应与状态变化                                                                                                                                                                              |
 | -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

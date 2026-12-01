@@ -785,7 +785,7 @@ console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
 
 ### 实现方式
 
-- 页面会请求 `https://www.iconquestion.com:9443/api/21`。
+- 页面通过当前站点请求 `/api/21`。线上主站在 `443` 上通过 HTTP/2 转发预提示。
 
 - 当请求 `/api/21` 时，服务端会先发一个 `103 Early Hints`，内容是：
 
@@ -801,14 +801,14 @@ console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
 
 1. 先请求：
 
-   `https://www.iconquestion.com:9443/api/21`
+   `https://www.iconquestion.com/api/21`
 
    这一步最重要的信息不是最终那个"用时多少毫秒"的正文，而是提前发出的 `103 Early Hints`。它告诉客户端还有一个脚本资源 `analytics.js` 值得优先加载。
 
 2. 顺着这个提示继续请求 `analytics.js`。
 
    ```txt
-   GET https://www.iconquestion.com:9443/api/analytics.js
+   GET https://www.iconquestion.com/api/analytics.js
    ```
 
 3. 查看返回的脚本内容。
@@ -822,29 +822,18 @@ console.log(new TextDecoder().decode(Uint8Array.from(bytes)));
 
 ### PoC
 
-启动本地服务后，将下面的脚本保存为 `poc-21.cjs`，从仓库根目录运行 `node poc-21.cjs`。证书路径按本地 `TLS_CERT_PATH` 填写，生成有效的 `localhost` 证书可参考本地运行说明。脚本打印 `103` 的 `Link` 和最终状态，再读取脚本资源。 [本地运行](../../README.md#本地运行)
+用支持 HTTP/2 的 curl 请求线上主站，查看 `103` 的 `Link` 和最终状态，再读取提示指向的脚本。
 
-```js
-const { readFileSync } = require('node:fs');
-const { connect } = require('node:http2');
+```sh
+curl --http2 -i https://www.iconquestion.com/api/21
+curl --http2 https://www.iconquestion.com/api/analytics.js
+```
 
-const session = connect('https://localhost:9443', {
-  ca: readFileSync('config/.env.tls.local/cert.pem'),
-});
-const run = session.request({ ':path': '/api/21' });
-run.on('headers', ({ ':status': status, link }) => {
-  if (status === 103) console.log(status, link);
-});
-run.on('response', ({ ':status': status }) => console.log(status));
-run.on('end', () => {
-  const script = session.request({ ':path': '/api/analytics.js' });
-  script.setEncoding('utf8');
-  script.on('data', (text) => process.stdout.write(text));
-  script.on('end', () => session.close());
-  script.end();
-});
-run.resume();
-run.end();
+本地启动后，用 `8080` 验证同样的响应顺序和脚本路径。 [本地运行](../../README.md#本地运行)
+
+```sh
+curl -i http://localhost:8080/api/21
+curl http://localhost:8080/api/analytics.js
 ```
 
 ### 答案

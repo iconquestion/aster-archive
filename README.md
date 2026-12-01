@@ -18,7 +18,7 @@ Aster Archive 是一个 Web 闯关游戏，风格接近小型 WebCTF。你需要
 
 游玩第 20 关前，分别运行两次 `openssl rand -hex 32`，将结果填入 `config/.env` 的 `WORDLE_JWT_SECRET` 和 `WORDLE_ANSWER_SECRET`。
 
-第 17、21 关的页面仍会请求线上服务。
+第 17 关的页面仍会请求线上服务。第 21 关的页面从当前入口请求 `/api/21`，本地 HTTP 入口也会发送 `103 Early Hints`。
 
 <details>
 <summary>生成本地 TLS 证书</summary>
