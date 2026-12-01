@@ -952,67 +952,32 @@ curl http://localhost:8080/21-t8d0v9c2c4/overture.txt
 
 `25-v5f2b5h0e9`
 
-## 25
+## 25 · Redacted
 
 ### 设计目标
 
-让玩家认识 Service Worker 在现代 Web 中的作用，并学会在断网场景下观察页面内的离线保护逻辑、`localStorage` 快照和恢复提交流程。
+通过普通档案可逆的隐藏状态、绝密档案的拒绝提示和真实字符长度，发现完整数据已由服务端返回，只是在浏览器内部的响应中被替换。
 
 ### 实现方式
 
-- 页面 `public/25-v5f2b5h0e9/index.html` 是一个运维终端。
-- 前端会注册当前目录下的 `sw.js`，保证断网后本关页面仍能继续打开。
-- 后端接口在 `src/25.js` 中实现，玩家使用固定账号 `admin:admin` 登录。
-- 登录成功后，后端会下发一个会话级 cookie，并用这个 cookie 对应一个独立 JSON 状态文件，因此不同玩家虽然共用账号，但状态互不干扰。
-- 正常提交时，前端只提交新的 `relay_target`；断网或提交失败时，前端会把未提交更改序列化到 `localStorage`，并弹出一条离线保护提示。
-- 这份本地快照里包含一个 `snapshot_id`，它就是下一关答案。
+- `GET /api/25` 返回所有档案的完整 `data`，不需要登录，也没有服务端脱敏或会话。
+- 本关目录内的 Service Worker 拦截受控页面发出的同源 `GET /api/25`，根据标签页偏好修改响应；绝密档案始终被替换为 `***`。隐藏长度按原文的 Unicode 码点计算。
+- 页面只发送切换请求、等待确认后重新请求并渲染。各标签页的偏好由 Worker 存储，刷新和 Worker 重启后恢复；新标签页互不影响。
 
 ### 解题步骤
 
-1. 打开本关页面并使用固定账号登录：
-   - username: `admin`
-   - password: `admin`
-
-2. 登录后会进入运维终端，可以看到当前配置值，并可以编辑 `relay_target`。
-
-3. 这一关的关键不在正常提交，而在"断网时系统如何保护未提交内容"。
-
-   页面提示中已经暗示：
-
-   > This terminal protects pending edits during unstable network conditions.
-
-4. 打开开发者工具，将网络切换为 `Offline`，然后尝试提交修改。
-
-5. 提交失败后，页面不会跳转，而是直接弹出一个离线保护提示框，并显示：
-   - `Connection lost`
-   - `Recovery snapshot saved locally.`
-   - `Snapshot ID: ...`
-
-6. 这个 `Snapshot ID` 就是下一关答案。  
-   如果想进一步验证，也可以打开浏览器开发者工具中的 `Application -> Local Storage`，查看键：
-
-   `level-25-terminal-snapshot`
-
-   其中保存的是一份 JSON 快照，例如：
-
-   ```json
-   {
-     "snapshot_id": "26-h7m2q9x4pl",
-     "field": "relay_target",
-     "old_value": "edge-node-1",
-     "new_value": "edge-node-7",
-     "modified_at": "2026-04-07T12:34:56.000Z"
-   }
-   ```
+1. 打开本关，观察每份档案默认显示 `***` 和隐藏字符数。打开普通档案后再关闭，比较相同请求的结果：在本关页面控制台反复运行 `await (await fetch('/api/25')).json()`。
+2. 尝试打开绝密档案，注意请求被安全策略拒绝，内容仍是 `***`，但隐藏字符数是真实长度。
+3. 在浏览器开发者工具的 Application / Service Workers 中检查本关的注册及其脚本。可以临时选择 **Bypass for network** 后重新请求，或在网络面板查看原始网络响应；操作完成后恢复该选项。浏览器版本的显示方式可能不同。
+4. 也可以使用外部 HTTP 客户端直接请求 `/api/25`，查看绝密档案的完整 `data`。下一关入口是该字段中的路径。
 
 ### PoC
 
-按上面的步骤触发一次离线提交后，在第 25 关页面的控制台运行。输出来自浏览器中保存的快照。
-
-```js
-const saved = localStorage.getItem('level-25-terminal-snapshot');
-console.log(saved ? JSON.parse(saved).snapshot_id : '尚未保存离线快照');
+```sh
+curl https://www.iconquestion.com/api/25
 ```
+
+在本地运行时，将域名替换为本地服务地址。返回 JSON 中 `classification` 为 `绝密` 的档案包含答案。
 
 ### 答案
 
