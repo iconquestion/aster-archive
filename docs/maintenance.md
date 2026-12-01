@@ -6,12 +6,14 @@
 
 [进程入口](../src/index.js)加载配置、初始化日志、启动 HTTP 和 HTTPS 监听，并处理停机。[Express 应用](../src/app.js)提供 `public/` 下的页面和资源、`src/levels/` 中按关卡划分的 API，以及健康检查 `GET /api/status`。
 
-| 监听服务 | 本地示例端口           | 用途                                                     |
-| -------- | ---------------------- | -------------------------------------------------------- |
-| HTTP     | `8080`（`HTTP_PORT`）  | 页面、API、第 15 关 WebSocket 升级和第 21 关 Early Hints |
-| HTTPS    | `8443`（`HTTPS_PORT`） | 同一 Express 应用，第 17 关使用响应 Trailer              |
+| 监听服务 | 默认端口               | 用途                                                                 |
+| -------- | ---------------------- | -------------------------------------------------------------------- |
+| HTTP     | `8080`（`HTTP_PORT`）  | 共用的 Express 应用与 WebSocket 升级，生产 Nginx 的应用上游          |
+| HTTPS    | `8443`（`HTTPS_PORT`） | 共用的 Express 应用与 WebSocket 升级，供生产第 17 关直连读取 Trailer |
 
-配置从 `config/.env` 加载，`APP_ORIGIN` 用于跨源响应。Node 的 HTTPS 监听使用配置中的 TLS 私钥和证书。日志写入仓库下的 `logs/`，按日轮转。 [配置加载](../src/config.js) · [配置示例](../config/.env.example) · [监听服务](../src/createServers.js)
+配置按进程环境变量、可选的 `config/.env`、默认值的顺序查找。`APP_ORIGIN` 默认使用本机 HTTPS Origin。在生产配置中填写 `https://www.iconquestion.com`，供第 17 关跨端口请求和第 20 关 Cookie 策略使用。`TLS_KEY_PATH` 和 `TLS_CERT_PATH` 必填，需指向常规文件。相对路径从项目根目录解析，生产部署可使用绝对路径指向共享证书。日志写入项目的 `logs/`，按日轮转。 [配置加载](../src/config.js) · [配置示例](../config/.env.example)
+
+两个端口都绑定后才记录启动成功。配置错误或端口占用会导致进程以非零状态退出。收到 `SIGTERM` 或 `SIGINT` 后，停止接入并给现有 HTTP 请求和 WebSocket 连接最多 5 秒收尾，超时的连接强制关闭。 [进程入口](../src/index.js) · [监听服务](../src/createServers.js)
 
 第 20 关使用两把独立密钥签发 JWT 和派生答案。分别运行两次 `openssl rand -hex 32` 生成密钥，放入本地 `config/.env` 或生产环境配置。部署时保持各实例的密钥一致，才能在重启或切换实例后继续处理未过期的游戏令牌。更换密钥前应等现有令牌到期。
 
@@ -33,8 +35,8 @@
 
 | 关卡                    | 怎么验                                                                                                                                                                    | 当前实现与覆盖                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 15 · WebSocket          | 连接 `/api/15/challenge`，核对三张迷宫的尺寸和移动视野。前两张用各自的 flag 在原连接进入下一张，第三张通关后应显示第 16 关入口。                                          | 自动化覆盖初始化、局部视野和一步移动。HTTPS 页面使用同源 `wss:`，经反代访问时须确认转发。 |
-| 17 · HTTPS Trailer      | 用支持 Trailer 的 HTTPS 客户端请求 `/api/17`，检查响应头中的 `Trailer` 声明，再读取响应结束后的 Trailer，确认能找到第 18 关线索。                                         | 自动化在本地 HTTPS 端验证 Trailer。页面当前使用线上协议地址。                             |
+| 15 · WebSocket          | 连接 `/api/15/challenge`，核对三张迷宫的尺寸和移动视野。前两张用各自的 flag 在原连接进入下一张，第三张通关后应显示第 16 关入口。                                          | 自动化在 `ws:` 和 `wss:` 上验证初始化、局部视野和一步移动。生产发布检查主站 `wss:` 转发。 |
+| 17 · HTTPS Trailer      | 用支持 Trailer 的 HTTPS 客户端请求 `8443` 上的 `/api/17`，检查声明和响应末尾的 Trailer。再从生产主站打开页面，确认跨端口请求能显示信件。                                  | 自动化在本地 HTTPS 端验证 Trailer 和跨源响应头，生产发布检查 `8443` 上的 Trailer。        |
 | 21 · HTTP/2 Early Hints | 通过主站 `443` 以 HTTP/2 请求 `/api/21`。确认 `103` 的 `Link` 指向 `guest-guide.md`，随后收到 `200` 和查询结果。手动访问同源 `/api/guest-guide.md`，确认能读取 Markdown。 | 本地协议测试验证 Express 发出预提示，生产发布检查验证 Nginx 转发。                        |
 
 人工验收时记录日期、执行人、客户端版本、访问入口和结果。异常时保留必要的网络记录或截图。
@@ -45,7 +47,7 @@
 
 `main` 的推送通过 `ci-gate` 后，CI 在 Ubuntu 上按本次提交打包应用、静态资源和生产依赖。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
 
-同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`，切换 `current` 并重启服务。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
+同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`。脚本把每个版本的 `config/.env` 链接到 `/etc/aster-archive/production.env`，随后切换 `current` 并重启 `aster-archive.service`。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
 
 每次上传最多接收 30 秒。服务器每 10 秒报告实际收到的字节数。连续两次按近期速度估算都无法在限时内收完时，可提前停止接收。服务器确认上传在校验及版本切换前终止时，`Retry production deployment` 才会在新 runner 上用同一产物重试一次。两次接收合计最多 60 秒。发布结果以实际切换后的检查及整次工作流结论为准。
 
@@ -53,7 +55,7 @@
 
 ## 自动化测试
 
-按 README 配好 `config/.env` 和 TLS 文件后，在仓库根目录运行 `npm test`。只验证协议时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js`。
+按 README 配好 TLS 文件后，在仓库根目录运行 `npm test`。只验证协议和监听周期时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js test/protocol/lifecycle.test.js`。
 
 - 面向 `main` 的 PR 更新和 `main` 上的推送都会自动运行格式检查、lint 和测试，纯文档改动也会触发。
 - 变更须通过 PR 合入 `main`。合并前，PR 分支须与最新 `main` 保持同步，并通过汇总三项结果的 `ci-gate` 检查。
@@ -62,7 +64,7 @@ Windows 下，若从非系统盘运行时因 `/tmp` 会话目录权限导致测�
 
 | 测试                 | 覆盖                                                                                                                                                                                                                               |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 基础运行             | 健康检查、配置加载、日志轮转和停机处理。 [健康检查](../test/http/status.test.js) · [日志](../test/logger.test.js) · [停机](../test/index.test.js)                                                                                  |
+| 基础运行             | 健康检查、配置校验、日志轮转、全局错误、OPTIONS 和 CORS、端口冲突回滚与有界停机。 [配置](../test/config.test.js) · [HTTP 行为](../test/http/runtime.test.js) · [监听与停机](../test/protocol/lifecycle.test.js)                    |
 | 普通 HTTP 与静态线索 | 第 01–16 关的 HTTP 用例通过正式 Express 应用验证线索载体、目录索引和请求分支。第 18 关起的通用关卡用例使用独立的测试应用。 [关卡测试](../test/http/levels.test.js)                                                                 |
 | 特殊协议             | 第 15 关的 WebSocket 初始化和一次合法移动、第 17 关的 Trailer，以及第 21 关的 Early Hints 和宾客导览。测试在本机随机端口监听。 [协议测试](../test/protocol/protocol.test.js)                                                       |
 | 会话关卡             | 第 25 关的会话隔离、提交和恢复，以及第 26 关的棋盘初始化、会话复用、库存、失败分支和取旗规则。两关都使用临时状态目录。第 26 关的成功取旗测试使用预置的已解棋盘，完整操作流程留给手工验证。 [关卡测试](../test/http/levels.test.js) |

@@ -1,15 +1,9 @@
 /**
  * 构件：第 15 关 WebSocket 迷宫模块
- * 作用：提供迷宫初始化、移动判定和通关反馈，并处理 WebSocket upgrade。
- * 数据结构：使用二维数组表示迷宫，WebSocket 连接对象保存当前游戏状态。
- * 控制：HTTP 路由由 Express 应用挂载，upgrade 处理器由协议服务创建模块调用。
+ * 作用：通过 WebSocket 提供迷宫初始化、移动判定和通关反馈。
  */
 const { randomBytes } = require('node:crypto');
-const express = require('express');
 const { WebSocketServer } = require('ws');
-
-const router = express.Router();
-const challengeWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 
 const STAGE_SIZES = [7, 13, 20];
 const NEXT_LEVEL_FLAG = '16-7kq2m9x4bz';
@@ -104,7 +98,7 @@ function stageSnapshot(game) {
   };
 }
 
-challengeWss.on('connection', (ws) => {
+function handleConnection(ws) {
   let game;
   let alive = true;
   const send = (data, callback) => ws.send(JSON.stringify(data), callback);
@@ -201,53 +195,41 @@ challengeWss.on('connection', (ws) => {
       complete ? () => ws.close(1000, 'game-finished') : undefined
     );
   });
-});
-
-function handleUpgrade(req, socket, head, logger = console) {
-  // 只允许升级 /api/15/challenge，其余路径直接拒绝。
-  const requestUrl = new URL(req.url, 'http://hello.world');
-  if (requestUrl.pathname !== '/api/15/challenge') {
-    socket.destroy();
-    return;
-  }
-
-  challengeWss.handleUpgrade(req, socket, head, (ws) => {
-    ws.on('error', (err) =>
-      logger.debug?.('Level 15 WebSocket: ' + err.message)
-    );
-    challengeWss.emit('connection', ws, req);
-  });
 }
 
-function close(timeoutMs = 1000) {
-  for (const client of challengeWss.clients) {
-    if (
-      client.readyState === client.OPEN ||
-      client.readyState === client.CLOSING
-    ) {
-      client.close(1001, 'server-shutdown');
-      setTimeout(() => {
-        if (client.readyState !== client.CLOSED) {
-          client.terminate();
-        }
-      }, timeoutMs).unref();
+function createLevel15(logger) {
+  const challengeWss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 4096,
+  });
+  challengeWss.on('connection', handleConnection);
+
+  function handleUpgrade(req, socket, head) {
+    const requestUrl = URL.parse(req.url, 'http://localhost');
+    if (requestUrl?.pathname !== '/api/15/challenge') {
+      socket.destroy();
+      return;
     }
+
+    challengeWss.handleUpgrade(req, socket, head, (ws) => {
+      ws.on('error', (err) =>
+        logger.debug?.('Level 15 WebSocket: ' + err.message)
+      );
+      challengeWss.emit('connection', ws, req);
+    });
   }
 
-  return new Promise((resolve, reject) => {
-    challengeWss.close((err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
+  function close() {
+    for (const client of challengeWss.clients) {
+      client.close(1001, 'server-shutdown');
+    }
 
-      resolve();
+    return new Promise((resolve, reject) => {
+      challengeWss.close((err) => (err ? reject(err) : resolve()));
     });
-  });
+  }
+
+  return { handleUpgrade, close };
 }
 
-module.exports = {
-  router,
-  handleUpgrade,
-  close,
-};
+module.exports = { createLevel15 };

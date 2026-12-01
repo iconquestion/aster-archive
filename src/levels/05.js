@@ -7,9 +7,14 @@
 const express = require('express');
 
 const router = express.Router();
+const allow = 'POST, OPTIONS';
+
+router.options('/', (_req, res) => {
+  res.set('Allow', allow).status(204).end();
+});
 
 router.get('/', (req, res) => {
-  res.set('Allow', 'POST, OPTIONS').status(405).json({
+  res.set('Allow', allow).status(405).json({
     message: '门纹丝不动。',
   });
 });

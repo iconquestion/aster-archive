@@ -1,93 +1,142 @@
-/**
- * 构件：协议服务创建模块
- * 作用：创建并管理 HTTP、HTTPS 与 WebSocket 升级入口。
- * 控制：由入口模块调用，接收 Express app、关卡控制对象、配置和日志器。
- */
-const fs = require('fs');
-const http = require('http');
-const https = require('https');
+const fs = require('node:fs');
+const http = require('node:http');
+const https = require('node:https');
 
-// 这里负责协议层能力和监听控制，不负责 Express 应用本身的路由定义。
-function createServers({ app, level15, config, logger }) {
-  const tlsOptions = {
-    key: fs.readFileSync(config.tlsKeyPath),
-    cert: fs.readFileSync(config.tlsCertPath),
-  };
-
+function createServers({
+  app,
+  level15,
+  config,
+  logger,
+  shutdownTimeoutMs = 5000,
+}) {
   const httpServer = http.createServer(app);
-  const httpsServer = https.createServer(tlsOptions, app);
+  const httpsServer = https.createServer(
+    {
+      key: fs.readFileSync(config.tlsKeyPath),
+      cert: fs.readFileSync(config.tlsCertPath),
+    },
+    app
+  );
+  const listeners = [
+    { server: httpServer, protocol: 'http', port: config.httpPort },
+    { server: httpsServer, protocol: 'https', port: config.httpsPort },
+  ];
+  const sockets = new Set();
+  let bindings;
+  let startPromise;
+  let stopPromise;
 
-  // WebSocket upgrade 不经过 Express 路由栈，需要在底层 server 显式转发。
-  httpServer.on('upgrade', (req, socket, head) => {
-    level15.handleUpgrade(req, socket, head, logger);
-  });
+  function trackSocket(socket) {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  }
 
-  httpsServer.on('error', (err) => {
-    logger.error(`https_server error: ${err.stack || err}`);
-  });
+  // 未完成握手的连接没有上层 TLS socket，因此两层都要跟踪。
+  httpsServer.on('secureConnection', trackSocket);
+  for (const { server, protocol } of listeners) {
+    server.on('connection', trackSocket);
+    server.on('upgrade', (req, socket, head) => {
+      if (stopPromise) return socket.destroy();
+      level15.handleUpgrade(req, socket, head);
+    });
 
-  httpServer.on('error', (err) => {
-    logger.error(`http_server error: ${err.stack || err}`);
-  });
+    server.prependListener('request', (_req, res) => {
+      res.once('finish', () => {
+        // close() 只回收当时空闲的连接，进行中的请求完成后再回收一次。
+        if (stopPromise) server.closeIdleConnections();
+      });
+    });
+    server.on('error', (err) => {
+      if (server.listening)
+        logger.error(`${protocol} server: ${err.stack || err}`);
+    });
+  }
 
   function start() {
-    // 各协议分别监听，便于后续测试按需选择启动或关闭。
-    httpServer.listen(config.httpPort, () => {
-      logger.info(`Server is running at http://localhost:${config.httpPort}`);
-    });
+    if (stopPromise) return Promise.reject(new Error('Servers have stopped'));
+    if (startPromise) return startPromise;
 
-    httpsServer.listen(config.httpsPort, () => {
-      logger.info(`Server is running at https://localhost:${config.httpsPort}`);
+    bindings = Promise.allSettled(
+      listeners.map(({ server, port }) => listen(server, port))
+    );
+    startPromise = bindings.then(async (results) => {
+      const failed = results.find(({ status }) => status === 'rejected');
+      if (failed) {
+        await stop();
+        throw failed.reason;
+      }
+      if (stopPromise) return;
+
+      for (const { server, protocol } of listeners) {
+        logger.info(
+          `Server is running at ${protocol}://localhost:${server.address().port}`
+        );
+      }
     });
+    return startPromise;
   }
 
-  async function stop() {
-    await Promise.all([
-      closeHttpServer(httpServer),
-      closeHttpServer(httpsServer),
+  function stop() {
+    stopPromise ??= drain();
+    return stopPromise;
+  }
+
+  async function drain() {
+    // 先等正在绑定的操作结束，避免监听器在回滚之后才打开。
+    await bindings;
+    const draining = Promise.all([
+      ...listeners.map(({ server }) => closeListener(server)),
       level15.close(),
     ]);
+    let timer;
+    const deadline = new Promise((resolve) => {
+      timer = setTimeout(() => {
+        logger.warn(`Shutdown deadline reached after ${shutdownTimeoutMs} ms`);
+        resolve();
+      }, shutdownTimeoutMs);
+    });
+
+    try {
+      await Promise.race([draining, deadline]);
+    } finally {
+      clearTimeout(timer);
+      // closeAllConnections() 不覆盖已升级的连接和未完成的 TLS 握手。
+      for (const socket of sockets) socket.destroy();
+    }
   }
 
-  return {
-    httpServer,
-    httpsServer,
-    start,
-    stop,
-  };
+  return { httpServer, httpsServer, start, stop };
 }
 
-function closeServer(server) {
+function listen(server, port) {
   return new Promise((resolve, reject) => {
-    if (!server.listening) {
-      resolve();
-      return;
+    function onError(err) {
+      server.off('error', onError);
+      server.off('listening', onListening);
+      reject(err);
     }
 
-    server.close((err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
+    function onListening() {
+      server.off('error', onError);
       resolve();
-    });
+    }
+
+    server.once('error', onError);
+    server.once('listening', onListening);
+    try {
+      server.listen(port);
+    } catch (err) {
+      onError(err);
+    }
   });
 }
 
-async function closeHttpServer(server) {
-  await closeServer(server);
+function closeListener(server) {
+  if (!server.listening) return;
 
-  if (typeof server.closeIdleConnections === 'function') {
-    server.closeIdleConnections();
-  }
-
-  if (typeof server.closeAllConnections === 'function') {
-    server.closeAllConnections();
-  }
+  return new Promise((resolve, reject) => {
+    server.close((err) => (err ? reject(err) : resolve()));
+  });
 }
 
-module.exports = {
-  createServers,
-  closeServer,
-};
+module.exports = { createServers };

@@ -27,26 +27,11 @@
               </p>
 
               <div class="action-stack mt-4">
-                <div class="action-row">
-                  <button
-                    id="try_to_open_the_door"
-                    class="btn btn-primary"
-                    type="button"
-                  >
-                    尝试打开暗门
-                  </button>
-                </div>
-                <p
-                  id="try_to_open_the_door_result"
-                  class="result-panel"
-                  role="status"
-                ></p>
                 <form
                   id="login_form"
                   class="list-surface"
                   action="/api/14/login"
                   method="post"
-                  hidden
                 >
                   <div class="row g-2">
                     <div class="col-12 col-sm">
@@ -74,12 +59,12 @@
                         class="btn btn-outline-primary w-100"
                         type="submit"
                       >
-                        查看门禁响应
+                        提交
                       </button>
                     </div>
                   </div>
-                  <p id="login_result" class="mb-0" role="status"></p>
                 </form>
+                <p id="login_result" class="result-panel" role="status"></p>
               </div>
             </div>
           </section>
@@ -87,29 +72,8 @@
       </div>
     </main>
     <script>
-      let cnt = 0;
-      const threshold_cnt = 5;
-
-      const btn = document.getElementById('try_to_open_the_door');
-      const result = document.getElementById('try_to_open_the_door_result');
       const loginForm = document.getElementById('login_form');
       const loginResult = document.getElementById('login_result');
-
-      btn.addEventListener('click', function () {
-        result.innerText = '';
-        cnt++;
-
-        if (cnt >= threshold_cnt) {
-          result.innerText = '邦邦卡邦！暗门弹出了一个登录界面！';
-          console.log('2077年居然还在用传统的 B/S 登录...呜哇...');
-
-          btn.disabled = true;
-          loginForm.hidden = false;
-        } else {
-          result.innerText = '门：请输入文本\n(其实这只是你自己的内心戏)';
-          console.log('其实就是没有反应嘛...');
-        }
-      });
 
       loginForm.addEventListener('submit', async (event) => {
         event.preventDefault();
