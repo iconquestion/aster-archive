@@ -1,3 +1,4 @@
+const http = require('http');
 const https = require('https');
 const { once } = require('node:events');
 const WebSocket = require('ws');
@@ -56,7 +57,7 @@ describe('Protocol-specific levels', () => {
   });
 
   test('17 sends a declared clue trailer after the HTTPS response body', async () => {
-    const res = await httpsRequest({
+    const res = await request(https, {
       port: runtime.httpsPort,
       path: '/api/17',
       headers: { Connection: 'TE', TE: 'trailers' },
@@ -72,11 +73,41 @@ describe('Protocol-specific levels', () => {
     expect(clueTrailer).toBeDefined();
     expect(res.headers[clueTrailer]).toBeUndefined();
   });
+
+  test('21 sends Early Hints before the same-origin JSON response', async () => {
+    const res = await request(http, {
+      port: runtime.httpPort,
+      path: '/api/21',
+    });
+
+    expect(res.informational).toEqual([
+      expect.objectContaining({
+        statusCode: 103,
+        headers: expect.objectContaining({
+          link: '<analytics.js>; rel=preload; as=script',
+        }),
+      }),
+    ]);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.bodyText)).toHaveProperty(
+      'message',
+      expect.any(String)
+    );
+
+    const script = await request(http, {
+      port: runtime.httpPort,
+      path: '/api/analytics.js',
+    });
+    expect(script.status).toBe(200);
+    expect(script.headers['content-type']).toMatch(/javascript/i);
+    expect(script.bodyText).not.toBe('');
+  });
 });
 
-function httpsRequest({ port, path, headers }) {
+function request(client, { port, path, headers }) {
   return new Promise((resolve, reject) => {
-    const req = https.request(
+    const informational = [];
+    const req = client.request(
       {
         hostname: '127.0.0.1',
         port,
@@ -94,6 +125,7 @@ function httpsRequest({ port, path, headers }) {
           resolve({
             status: res.statusCode,
             headers: res.headers,
+            informational,
             trailers: res.trailers,
             bodyText: data,
           });
@@ -102,6 +134,7 @@ function httpsRequest({ port, path, headers }) {
     );
 
     req.on('error', reject);
+    req.on('information', (response) => informational.push(response));
     req.end();
   });
 }

@@ -550,9 +550,6 @@ Of a bicycle built for two!`,
     await client.get(`/${nextLevel}/`).expect(200);
   });
 
-  // 21 依赖 HTTP/2 Early Hints 场景，当前测试环境暂不覆盖，先显式跳过。
-  test.skip('21 skips the HTTP/2 Early Hints challenge', () => {});
-
   // 测试方式：分别用英文 Accept-Language 和默认语言请求，比较接口分支行为。
   // 通过标准：英文分支必须出现 23 线索；默认分支只返回中文提示且不能泄露线索。
   test('22 returns different content for English and default language branches', async () => {
