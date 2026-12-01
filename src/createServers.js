@@ -8,8 +8,12 @@ const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const http2 = require('http2');
-const path = require('path');
 const { requireExistingPath } = require('./config');
+const {
+  analyticsPath,
+  earlyHintsLink,
+  createLevel21Result,
+} = require('./levels/21');
 
 // server 层通用的 HTTP/2 安全响应封装，避免对已关闭 stream 重复写入。
 function safeStreamRespond(stream, headers, body) {
@@ -27,7 +31,7 @@ function safeStreamRespond(stream, headers, body) {
 function createServers({ app, level15, config, logger }) {
   // HTTP/2 关卡依赖单独的脚本资源和 TLS 配置，启动前即完成校验与读取。
   const http2AnalyticsFilePath = requireExistingPath(
-    path.join(__dirname, '../public/js/21.analytics.js'),
+    analyticsPath,
     'HTTP/2 analytics file'
   );
   const tlsOptions = {
@@ -56,7 +60,7 @@ function createServers({ app, level15, config, logger }) {
     level15.handleUpgrade(req, socket, head, logger);
   });
 
-  // 21 关依赖独立 HTTP/2 行为与 103 Early Hints，因此单独在 stream 层处理。
+  // 同源入口切换期间，独立 HTTP/2 服务继续为旧页面提供第 21 关。
   http2Server.on('stream', (stream, headers) => {
     try {
       const method = headers[http2.constants.HTTP2_HEADER_METHOD];
@@ -97,15 +101,13 @@ function createServers({ app, level15, config, logger }) {
         if (!stream.destroyed && !stream.closed) {
           stream.additionalHeaders({
             [http2.constants.HTTP2_HEADER_STATUS]: 103,
-            link: '<analytics.js>; rel=preload; as=script',
+            link: earlyHintsLink,
           });
         }
 
-        const randTime = Math.floor(Math.random() * 2000);
+        const { delayMs, message } = createLevel21Result();
         setTimeout(() => {
-          const body = JSON.stringify({
-            message: '你终于跑完了一圈！用时:' + randTime + 'ms',
-          });
+          const body = JSON.stringify({ message });
 
           safeStreamRespond(
             stream,
@@ -120,7 +122,7 @@ function createServers({ app, level15, config, logger }) {
             },
             body
           );
-        }, randTime);
+        }, delayMs);
       } else {
         safeStreamRespond(
           stream,
