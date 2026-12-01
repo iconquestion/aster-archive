@@ -24,7 +24,7 @@ router.get('/', (req, res) => {
   if (lang.includes('en')) {
     return res.json({
       message:
-        'This international guest room is prepared for overseas visitors and distinguished delegates from afar. Beneath the brilliant chandeliers and polished marble floors, the reception desk provides multilingual service at 23-f6y5v4v0k0 hours, while the terminal in the corner presents notices in the language each guest knows best. Every arrangement here is made to ensure that those who enter are welcomed with ceremony, comfort, and the dignity befitting a grand international residence.',
+        'This international guest room is prepared for overseas visitors and distinguished delegates from afar. Please quote reception reference 23-f6y5v4v0k0 when collecting your guest pass at the front desk. Every arrangement here is made to ensure that those who enter are welcomed with ceremony, comfort, and the dignity befitting a grand international residence.',
     });
   }
 

@@ -851,7 +851,7 @@ curl http://localhost:8080/api/guest-guide.md
 3. 查看英文分支返回的介绍文本。
 
    ```txt
-   ... provides multilingual service at 23-f6y5v4v0k0 hours ...
+   Please quote reception reference 23-f6y5v4v0k0 when collecting your guest pass at the front desk.
    ```
 
 4. 从返回文本中提取下一关路径 `23-f6y5v4v0k0`。
