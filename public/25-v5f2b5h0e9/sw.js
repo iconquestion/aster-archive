@@ -6,7 +6,7 @@ const API_PATH = '/api/25';
 const DATA_KEY = 'aster-archive-level25-view-key!!';
 const STATE_TTL = 7 * 24 * 60 * 60 * 1000;
 
-// Both messages and responses update per-tab state, so serialize their writes.
+// Serialize tab claims, cleanup, and updates that read and then write state.
 let pendingState = Promise.resolve();
 
 function withState(operation) {
@@ -66,6 +66,7 @@ async function writeState(cache, state) {
 async function findClientState(cache, clientId) {
   if (!clientId) return null;
 
+  // Cache keys use tab IDs because browser client IDs change on navigation.
   for (const key of await cache.keys()) {
     const state = await readState(cache, key);
     if (state?.clientId === clientId) return state;
@@ -146,12 +147,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   const client = event.source;
   const port = event.ports[0];
+  if (!client?.id || !port || !client.url) return;
+
+  const url = new URL(client.url);
   if (
-    !client?.id ||
-    !port ||
-    !client.url ||
-    new URL(client.url).origin !== self.location.origin ||
-    !new URL(client.url).pathname.startsWith(LEVEL_PREFIX)
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith(LEVEL_PREFIX)
   ) {
     return;
   }
@@ -193,7 +194,7 @@ self.addEventListener('fetch', (event) => {
       const response = await fetch(event.request);
       if (!response.ok) return response;
 
-      const { data } = await response.clone().json();
+      const { data } = await response.json();
       const record = await decryptRecord(data);
       const body = {};
       const state = await withState(async () => {
@@ -201,10 +202,8 @@ self.addEventListener('fetch', (event) => {
         const current = await findClientState(cache, event.clientId);
         if (!current) return null;
 
-        current.encryptedRecords = {
-          ...current.encryptedRecords,
-          [record.id]: data,
-        };
+        current.encryptedRecords ??= {};
+        current.encryptedRecords[record.id] = data;
         if (
           record.classification === '绝密' &&
           current.visible.includes(record.id)
