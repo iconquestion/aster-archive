@@ -7,10 +7,7 @@ const request = require('supertest');
 const { createTestApp, getDailyPassword } = require('../helpers/createTestApp');
 const level18Router = require('../../src/levels/18');
 const level22Router = require('../../src/levels/22');
-const {
-  createLevel25Router,
-  constants: level25Constants,
-} = require('../../src/levels/25');
+const level25Router = require('../../src/levels/25');
 const {
   createLevel26Router,
   constants: level26Constants,
@@ -18,7 +15,7 @@ const {
 
 const publicDir = path.join(__dirname, '../../public');
 
-function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
+function createIsolatedLevelsApp({ level26Options } = {}) {
   const app = express();
 
   app.use(express.urlencoded({ extended: true }));
@@ -27,7 +24,7 @@ function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
   app.use(express.static(publicDir));
   app.use('/api/18', level18Router);
   app.use('/api/22', level22Router);
-  app.use('/api/25', createLevel25Router(level25Options));
+  app.use('/api/25', level25Router);
   app.use('/api/26', createLevel26Router(level26Options));
 
   return app;
@@ -310,25 +307,10 @@ describe('Levels 01-16 HTTP and static clues', () => {
 });
 
 describe('Levels 18-25', () => {
-  const tempDirs = [];
   let app;
 
   beforeEach(() => {
-    const level25StorageDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'iconquestion-level25-test-')
-    );
-    tempDirs.push(level25StorageDir);
-    app = createIsolatedLevelsApp({
-      level25Options: {
-        storageDir: level25StorageDir,
-      },
-    });
-  });
-
-  afterEach(() => {
-    for (const tempDir of tempDirs.splice(0)) {
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    }
+    app = createIsolatedLevelsApp();
   });
 
   test('18 reconstructs the complete chorus from raw byte ranges', async () => {
@@ -517,122 +499,32 @@ Of a bicycle built for two!`,
     expect(res.text).toContain('25-v5f2b5h0e9');
   });
 
-  // 测试方式：同时请求关卡主页和同目录下的 service worker，确认提示链路完整。
-  // 通过标准：主页必须展示终端和 sw 注册代码，sw 文件本身必须成功返回核心缓存脚本。
-  test('25 serves the terminal page and the scoped service worker asset', async () => {
-    const pageRes = await request(app).get('/25-v5f2b5h0e9/');
-    const swRes = await request(app).get('/25-v5f2b5h0e9/sw.js');
-
-    expect(pageRes.status).toBe(200);
-    expect(pageRes.text).toContain('运维恢复终端');
-    expect(pageRes.text).toContain(
-      "navigator.serviceWorker.register('./sw.js'"
-    );
-
-    expect(swRes.status).toBe(200);
-    expect(swRes.text).toContain("const CACHE_NAME = 'level-25-terminal-v1'");
-  });
-
-  // 测试方式：创建两个独立会话，用相同账号登录后分别提交不同值，验证状态是否按会话隔离。
-  // 通过标准：两个会话都能登录，但各自读取 `/state` 时只能看到自己提交的值。
-  test('25 stores per-session state behind a shared admin/admin login', async () => {
-    const agentA = request.agent(app);
-    const agentB = request.agent(app);
-
-    const loginA = await sendRequest({
-      agent: agentA,
-      method: 'post',
-      url: '/api/25/login',
-      body: {
-        username: 'admin',
-        password: 'admin',
-      },
-    });
-    const loginB = await sendRequest({
-      agent: agentB,
-      method: 'post',
-      url: '/api/25/login',
-      body: {
-        username: 'admin',
-        password: 'admin',
-      },
-    });
-
-    expect(loginA.status).toBe(200);
-    expect(
-      findSetCookie(loginA.headers, level25Constants.SESSION_COOKIE_NAME)
-    ).toContain(`${level25Constants.SESSION_COOKIE_NAME}=`);
-    expect(loginB.status).toBe(200);
-
-    await sendRequest({
-      agent: agentA,
-      method: 'post',
-      url: '/api/25/commit',
-      body: {
-        new_value: 'edge-node-7',
-      },
-    });
-    await sendRequest({
-      agent: agentB,
-      method: 'post',
-      url: '/api/25/commit',
-      body: {
-        new_value: 'edge-node-8',
-      },
-    });
-
-    const stateA = await agentA.get('/api/25/state');
-    const stateB = await agentB.get('/api/25/state');
-
-    expect(stateA.status).toBe(200);
-    expect(stateA.body.field).toBe(level25Constants.DEFAULT_FIELD);
-    expect(stateA.body.current_value).toBe('edge-node-7');
-
-    expect(stateB.status).toBe(200);
-    expect(stateB.body.current_value).toBe('edge-node-8');
-  });
-
-  // 测试方式：先拉取快照模板拿到合法 snapshot_id，再提交 recover 覆盖当前值。
-  // 通过标准：recover 响应和随后 `/state` 查询都必须显示新值已经落盘生效。
-  test('25 recovery overwrites the stored value with the snapshot payload', async () => {
-    const agent = request.agent(app);
-
-    await sendRequest({
-      agent,
-      method: 'post',
-      url: '/api/25/login',
-      body: {
-        username: 'admin',
-        password: 'admin',
-      },
-    });
-
-    const templateRes = await agent.get('/api/25/snapshot-template');
-
-    expect(templateRes.status).toBe(200);
-    expect(templateRes.body.snapshot_id).toBe(level25Constants.NEXT_LEVEL_FLAG);
-
-    const recoverRes = await sendRequest({
-      agent,
-      method: 'post',
-      url: '/api/25/recover',
-      body: {
-        field: level25Constants.DEFAULT_FIELD,
-        old_value: level25Constants.DEFAULT_VALUE,
-        new_value: 'edge-node-9',
-        modified_at: '2026-04-07T12:34:56.000Z',
-        snapshot_id: level25Constants.NEXT_LEVEL_FLAG,
-      },
-    });
-
-    expect(recoverRes.status).toBe(200);
-    expect(recoverRes.body.snapshot_id).toBe(level25Constants.NEXT_LEVEL_FLAG);
-    expect(recoverRes.body.current_value).toBe('edge-node-9');
-
-    const stateRes = await agent.get('/api/25/state');
-
-    expect(stateRes.status).toBe(200);
-    expect(stateRes.body.current_value).toBe('edge-node-9');
+  test('25 serves one encrypted record per ID without a session', async () => {
+    const app = createTestApp();
+    for (const id of ['AR-018', 'AR-042', 'AR-079']) {
+      const response = await request(app)
+        .get('/api/25')
+        .query({ id })
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(Object.keys(response.body)).toEqual(['data']);
+      expect(response.body.data).toEqual(expect.any(String));
+      expect(response.text).not.toContain(id);
+      expect(response.text).not.toContain('26-h7m2q9x4pl');
+    }
+    await request(app)
+      .get('/api/25')
+      .expect('Cache-Control', 'no-store')
+      .expect(400);
+    await request(app).get('/api/25?id=AR-018&id=AR-042').expect(400);
+    await request(app).get('/api/25?id=nonexistent').expect(404);
+    await request(app).get('/api/25/AR-018').expect(404);
+    await request(app).get('/25-v5f2b5h0e9/').expect(200);
+    await request(app).get('/25-v5f2b5h0e9/sw.js').expect(200);
+    await request(app).get('/26-h7m2q9x4pl/').expect(200);
+    await request(app).post('/api/25/login').expect(404);
+    await request(app).get('/api/25/state').expect(404);
   });
 });
 
