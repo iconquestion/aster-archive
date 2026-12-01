@@ -45,12 +45,17 @@ function scoreGuess(guess, answer) {
 }
 
 function createLevel20Router({
+  appOrigin,
   ttlSeconds = wordleDefaults.ttlSeconds,
   jwtSecret = '',
   answerSecret = '',
   now = Date.now,
 } = {}) {
   const router = express.Router();
+  const origin = URL.canParse(appOrigin) ? new URL(appOrigin) : null;
+  const publicHttps =
+    origin?.protocol === 'https:' &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
   const hasKeys =
     KEY_FORMAT.test(jwtSecret) &&
     KEY_FORMAT.test(answerSecret) &&
@@ -84,7 +89,8 @@ function createLevel20Router({
       expires: new Date(exp * 1000),
       httpOnly: true,
       sameSite: 'lax',
-      secure: req.secure || req.get('X-Forwarded-Proto') === 'https',
+      secure:
+        publicHttps || req.secure || req.get('X-Forwarded-Proto') === 'https',
     });
   }
 
