@@ -50,7 +50,9 @@
 
 ## 发布产物
 
-`main` 的推送通过 `ci-gate` 后，CI 在 Ubuntu 上按本次提交打包应用、静态资源和生产依赖。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
+每次 `main` 推送通过检查后，工作流将当前提交与上一次成功的 `main` 推送运行比较。比较范围包括打包脚本归档的 `src/`、`public/`、包清单、锁文件、许可证，以及影响归档、打包或部署的 `.gitattributes`、CI 工作流、打包脚本和服务器发布脚本。范围内无差异时跳过打包和部署。若此前有尚未发布的改动，或无法取得比较基准，本次仍会发布已经验证的提交。调整归档范围时须同步更新工作流的比较范围。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
+
+打包任务在 Ubuntu 上为本次通过 `ci-gate` 的提交归档应用、静态资源和生产依赖。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。
 
 同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`。脚本把每个版本的 `config/.env` 链接到 `/etc/aster-archive/production.env`，随后切换 `current` 并重启 `aster-archive.service`。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
 
@@ -62,10 +64,10 @@
 
 ## 自动化测试
 
-按 README 配好 TLS 文件后，在仓库根目录运行 `npm test`。只验证协议和监听周期时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js test/protocol/lifecycle.test.js`。
+按 README 配好 TLS 文件后，在仓库根目录运行 `npm test`。需要覆盖率报告时运行 `npm run test:coverage`。只验证协议和监听周期时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js test/protocol/lifecycle.test.js`。
 
-- 面向 `main` 的 PR 更新和 `main` 上的推送都会自动运行格式检查、lint 和测试，纯文档改动也会触发。
-- 变更须通过 PR 合入 `main`。合并前，PR 分支须与最新 `main` 保持同步，并通过汇总三项结果的 `ci-gate` 检查。
+- 面向 `main` 的 PR 更新、`main` 上的推送和手动触发都会运行 `ci-gate`，包括纯文档改动。PR 更新会取消该 PR 的旧运行。
+- `ci-gate` 在同一台 Runner 安装一次依赖，依次执行格式检查、ESLint、测试环境初始化和完整测试，任一步失败即停止。变更须通过 PR 合入 `main`，合并前须与最新 `main` 保持同步并通过 `ci-gate`。
 
 | 测试                 | 覆盖                                                                                                                                                                                                            |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
