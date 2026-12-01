@@ -1,6 +1,5 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const csurf = require('csurf');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -25,14 +24,6 @@ function createIsolatedLevelsApp({ level25Options, level26Options } = {}) {
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
   app.use(cookieParser());
-  app.use(csurf({ cookie: true }));
-  app.use((req, res, next) => {
-    res.set('x-csrf-token', req.csrfToken());
-    next();
-  });
-  app.get('/__csrf__', (req, res) => {
-    res.status(200).json({ success: true });
-  });
   app.use(express.static(publicDir));
   app.use('/api/18', level18Router);
   app.use('/api/22', level22Router);
@@ -48,57 +39,12 @@ function findSetCookie(headers, cookieName) {
   );
 }
 
-async function getCsrfContext({ app, agent }) {
-  const primingResponse = agent
-    ? await agent.get('/__csrf__')
-    : await request(app).get('/__csrf__');
-
-  return {
-    csrfToken: primingResponse.headers['x-csrf-token'],
-    setCookie: primingResponse.headers['set-cookie'] || [],
-  };
-}
-
-async function createCsrfRequest({
-  app,
-  agent,
-  method,
-  url,
-  cookies = [],
-  headers = {},
-}) {
-  const { csrfToken, setCookie } = await getCsrfContext({ app, agent });
-  const requestBuilder = agent ? agent[method](url) : request(app)[method](url);
-  const mergedCookies = [...setCookie, ...cookies].map(
-    (cookie) => cookie.split(';', 1)[0]
-  );
-
-  if (mergedCookies.length > 0) {
-    requestBuilder.set('Cookie', mergedCookies.join('; '));
-  }
-
-  requestBuilder.set('x-csrf-token', csrfToken);
-
-  for (const [headerName, headerValue] of Object.entries(headers)) {
-    requestBuilder.set(headerName, headerValue);
-  }
-
-  return { requestBuilder };
-}
-
-async function sendCsrfRequest(options) {
-  const { body, requestType, ...requestOptions } = options;
-  const { requestBuilder } = await createCsrfRequest(requestOptions);
-
-  if (requestType) {
-    requestBuilder.type(requestType);
-  }
-
-  if (body !== undefined) {
-    requestBuilder.send(body);
-  }
-
-  return requestBuilder;
+function sendRequest({ app, agent, method, url, cookies = [], body }) {
+  const client = agent ?? request(app);
+  const req = client[method](url);
+  if (cookies.length > 0) req.set('Cookie', cookies.join('; '));
+  if (body !== undefined) req.send(body);
+  return req;
 }
 
 function createEmptyLevel26Cells() {
@@ -605,7 +551,7 @@ Of a bicycle built for two!`,
     const agentA = request.agent(app);
     const agentB = request.agent(app);
 
-    const loginA = await sendCsrfRequest({
+    const loginA = await sendRequest({
       agent: agentA,
       method: 'post',
       url: '/api/25/login',
@@ -614,7 +560,7 @@ Of a bicycle built for two!`,
         password: 'admin',
       },
     });
-    const loginB = await sendCsrfRequest({
+    const loginB = await sendRequest({
       agent: agentB,
       method: 'post',
       url: '/api/25/login',
@@ -630,7 +576,7 @@ Of a bicycle built for two!`,
     ).toContain(`${level25Constants.SESSION_COOKIE_NAME}=`);
     expect(loginB.status).toBe(200);
 
-    await sendCsrfRequest({
+    await sendRequest({
       agent: agentA,
       method: 'post',
       url: '/api/25/commit',
@@ -638,7 +584,7 @@ Of a bicycle built for two!`,
         new_value: 'edge-node-7',
       },
     });
-    await sendCsrfRequest({
+    await sendRequest({
       agent: agentB,
       method: 'post',
       url: '/api/25/commit',
@@ -663,7 +609,7 @@ Of a bicycle built for two!`,
   test('25 recovery overwrites the stored value with the snapshot payload', async () => {
     const agent = request.agent(app);
 
-    await sendCsrfRequest({
+    await sendRequest({
       agent,
       method: 'post',
       url: '/api/25/login',
@@ -678,7 +624,7 @@ Of a bicycle built for two!`,
     expect(templateRes.status).toBe(200);
     expect(templateRes.body.snapshot_id).toBe(level25Constants.NEXT_LEVEL_FLAG);
 
-    const recoverRes = await sendCsrfRequest({
+    const recoverRes = await sendRequest({
       agent,
       method: 'post',
       url: '/api/25/recover',
@@ -875,7 +821,7 @@ describe('Level 26 HTTP API', () => {
       initialState
     );
 
-    const res = await sendCsrfRequest({
+    const res = await sendRequest({
       app,
       method: 'post',
       url: '/api/26/reset',
@@ -903,7 +849,7 @@ describe('Level 26 HTTP API', () => {
       createControlledLevel26State()
     );
 
-    const res = await sendCsrfRequest({
+    const res = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/5/5',
@@ -934,19 +880,19 @@ describe('Level 26 HTTP API', () => {
   // 测试方式：分别覆盖非法坐标、非法 pipeType、非法 rotation 三个参数校验分支。
   // 通过标准：三类无效输入都返回 400，并给出对应错误消息。
   test('PUT /api/26/tiles/:x/:y validates coordinates, pipeType and rotation', async () => {
-    const invalidCoordinateRes = await sendCsrfRequest({
+    const invalidCoordinateRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/10/0',
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const invalidTypeRes = await sendCsrfRequest({
+    const invalidTypeRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/1/1',
       body: { pipeType: 'cross', rotation: 0 },
     });
-    const invalidRotationRes = await sendCsrfRequest({
+    const invalidRotationRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/1/1',
@@ -973,42 +919,42 @@ describe('Level 26 HTTP API', () => {
     const sessionCookies = [
       `${level26Constants.SESSION_COOKIE_NAME}=${validSessionId}`,
     ];
-    const blockerRes = await sendCsrfRequest({
+    const blockerRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/3/3',
       cookies: sessionCookies,
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const lockedRes = await sendCsrfRequest({
+    const lockedRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/2/2',
       cookies: sessionCookies,
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const sourceRes = await sendCsrfRequest({
+    const sourceRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/1/1',
       cookies: sessionCookies,
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const targetRes = await sendCsrfRequest({
+    const targetRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/8/1',
       cookies: sessionCookies,
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const occupiedPipeRes = await sendCsrfRequest({
+    const occupiedPipeRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/4/4',
       cookies: sessionCookies,
       body: { pipeType: 'straight', rotation: 0 },
     });
-    const outOfStockRes = await sendCsrfRequest({
+    const outOfStockRes = await sendRequest({
       app,
       method: 'put',
       url: '/api/26/tiles/5/5',
@@ -1056,7 +1002,7 @@ describe('Level 26 HTTP API', () => {
       createControlledLevel26State()
     );
 
-    const res = await sendCsrfRequest({
+    const res = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/4/4',
@@ -1087,13 +1033,13 @@ describe('Level 26 HTTP API', () => {
   // 测试方式：分别覆盖 PATCH 的非法 rotation 和非法坐标分支。
   // 通过标准：非法 rotation 返回 400/方向不合法，非法坐标返回 400/坐标不合法。
   test('PATCH /api/26/tiles/:x/:y validates rotation and coordinates', async () => {
-    const invalidRotationRes = await sendCsrfRequest({
+    const invalidRotationRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/4/4',
       body: { rotation: 45 },
     });
-    const invalidCoordinateRes = await sendCsrfRequest({
+    const invalidCoordinateRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/a/4',
@@ -1119,35 +1065,35 @@ describe('Level 26 HTTP API', () => {
     const sessionCookies = [
       `${level26Constants.SESSION_COOKIE_NAME}=${validSessionId}`,
     ];
-    const emptyRes = await sendCsrfRequest({
+    const emptyRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/5/5',
       cookies: sessionCookies,
       body: { rotation: 90 },
     });
-    const blockerRes = await sendCsrfRequest({
+    const blockerRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/3/3',
       cookies: sessionCookies,
       body: { rotation: 90 },
     });
-    const lockedRes = await sendCsrfRequest({
+    const lockedRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/2/2',
       cookies: sessionCookies,
       body: { rotation: 90 },
     });
-    const sourceRes = await sendCsrfRequest({
+    const sourceRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/1/1',
       cookies: sessionCookies,
       body: { rotation: 90 },
     });
-    const targetRes = await sendCsrfRequest({
+    const targetRes = await sendRequest({
       app,
       method: 'patch',
       url: '/api/26/tiles/8/1',
@@ -1184,7 +1130,7 @@ describe('Level 26 HTTP API', () => {
       createControlledLevel26State()
     );
 
-    const res = await sendCsrfRequest({
+    const res = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/4/4',
@@ -1215,36 +1161,36 @@ describe('Level 26 HTTP API', () => {
     const sessionCookies = [
       `${level26Constants.SESSION_COOKIE_NAME}=${validSessionId}`,
     ];
-    const invalidCoordinateRes = await sendCsrfRequest({
+    const invalidCoordinateRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/-1/4',
     });
-    const emptyRes = await sendCsrfRequest({
+    const emptyRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/5/5',
       cookies: sessionCookies,
     });
-    const blockerRes = await sendCsrfRequest({
+    const blockerRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/3/3',
       cookies: sessionCookies,
     });
-    const lockedRes = await sendCsrfRequest({
+    const lockedRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/2/2',
       cookies: sessionCookies,
     });
-    const sourceRes = await sendCsrfRequest({
+    const sourceRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/1/1',
       cookies: sessionCookies,
     });
-    const targetRes = await sendCsrfRequest({
+    const targetRes = await sendRequest({
       app,
       method: 'delete',
       url: '/api/26/tiles/8/1',
