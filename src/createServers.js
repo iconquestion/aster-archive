@@ -175,7 +175,7 @@ function createServers({ app, level15, config, logger }) {
       logger.info(`Server is running at https://localhost:${config.httpsPort}`);
     });
 
-    http2Server.listen(config.http2Port, () => {
+    http2Server.listen(config.http2Port, '127.0.0.1', () => {
       logger.info(
         `HTTP/2 server is running at https://localhost:${config.http2Port}${config.http2TargetPath}`
       );
