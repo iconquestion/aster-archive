@@ -47,6 +47,10 @@
 
 同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`，切换 `current` 并重启服务。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
 
+每次上传最多接收 30 秒。服务器每 10 秒报告实际收到的字节数。连续两次按近期速度估算都无法在限时内收完时，可提前停止接收。服务器确认上传在校验及版本切换前终止时，`Retry production deployment` 才会在新 runner 上用同一产物重试一次。两次接收合计最多 60 秒。发布结果以实际切换后的检查及整次工作流结论为准。
+
+启用重试前，先将本版本的 `scripts/deploy-release.sh` 同步到服务器安装的发布入口。新工作流在上传头中声明 30 秒限时，旧发布入口会在接收压缩包前拒绝该请求。新发布入口也能处理原有上传头。 [CI 工作流](../.github/workflows/ci.yml) · [服务器发布脚本](../scripts/deploy-release.sh)
+
 ## 自动化测试
 
 按 README 配好 `config/.env` 和 TLS 文件后，在仓库根目录运行 `npm test`。只验证协议时，可以运行 `npm test -- --runTestsByPath test/protocol/protocol.test.js`。
