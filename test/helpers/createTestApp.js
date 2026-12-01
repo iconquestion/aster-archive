@@ -1,4 +1,3 @@
-const http = require('http');
 const { loadConfig } = require('../../src/config');
 const { createApp } = require('../../src/app');
 const { createServers } = require('../../src/createServers');
@@ -43,49 +42,38 @@ function createTestApp() {
   return app;
 }
 
-async function createStartedTestAppServer() {
-  const app = createTestApp();
-  const server = http.createServer(app);
-  const port = await listenOnRandomPort(server);
-
-  return {
-    app,
-    server,
-    port,
-    origin: `http://127.0.0.1:${port}`,
-    close: async () => {
-      await closeServer(server);
-    },
-  };
-}
-
-// 协议类测试使用真实监听端口验证 WebSocket、HTTPS Trailer 和 Early Hints。
-async function createStartedTestServers() {
-  const { config, logger } = getTestRuntime();
+function createTestServers({
+  config: overrides,
+  logger = getTestRuntime().logger,
+  shutdownTimeoutMs,
+} = {}) {
+  const { config: defaults } = getTestRuntime();
+  const config = { ...defaults, httpPort: 0, httpsPort: 0, ...overrides };
   const { app, level15 } = createApp({
     appOrigin: config.appOrigin,
     logger,
+    wordle: config.wordle,
   });
   const servers = createServers({
     app,
     level15,
     config,
     logger,
+    shutdownTimeoutMs,
   });
 
-  const httpPort = await listenOnRandomPort(servers.httpServer);
-  const httpsPort = await listenOnRandomPort(servers.httpsServer);
+  return { app, config, servers };
+}
 
+async function createStartedTestServers(options) {
+  const runtime = createTestServers(options);
+  const { servers } = runtime;
+  await servers.start();
   return {
-    app,
-    config,
-    logger,
-    servers,
-    httpPort,
-    httpsPort,
-    close: async () => {
-      await servers.stop();
-    },
+    ...runtime,
+    httpPort: servers.httpServer.address().port,
+    httpsPort: servers.httpsServer.address().port,
+    close: servers.stop,
   };
 }
 
@@ -93,41 +81,10 @@ function getDailyPassword() {
   return getLevel12DailyPassword();
 }
 
-// 统一绑定到随机本地端口，避免测试之间争抢固定端口。
-function listenOnRandomPort(server) {
-  return new Promise((resolve, reject) => {
-    const onError = (err) => {
-      server.off('listening', onListening);
-      reject(err);
-    };
-    const onListening = () => {
-      server.off('error', onError);
-      const address = server.address();
-      resolve(address.port);
-    };
-
-    server.once('error', onError);
-    server.once('listening', onListening);
-    server.listen(0, '127.0.0.1');
-  });
-}
-
-function closeServer(server) {
-  return new Promise((resolve, reject) => {
-    server.close((err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve();
-    });
-  });
-}
-
 module.exports = {
+  createSilentLogger,
   createTestApp,
-  createStartedTestAppServer,
+  createTestServers,
   createStartedTestServers,
   getDailyPassword,
   getTestRuntime,

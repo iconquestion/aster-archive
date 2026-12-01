@@ -6,9 +6,12 @@
  */
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const { STATUS_CODES } = require('node:http');
 const path = require('path');
 const serveIndex = require('serve-index');
 const { requireExistingPath } = require('./config');
+const { createLevel15 } = require('./levels/15');
+const { createLevel17Router } = require('./levels/17');
 const { createLevel20Router } = require('./levels/20');
 
 // Express 应用装配。
@@ -28,30 +31,6 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
   app.use(cookieParser());
-
-  // 统一处理全站 CORS 与预检请求，避免每个关卡路由重复声明。
-  app.use((req, res, next) => {
-    const origin = req.headers.origin;
-
-    if (origin === appOrigin) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-    }
-
-    res.setHeader(
-      'Access-Control-Allow-Methods',
-      'GET, POST, PUT, PATCH, DELETE, OPTIONS'
-    );
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Requested-With'
-    );
-
-    if (req.method === 'OPTIONS') {
-      return res.sendStatus(204);
-    }
-
-    next();
-  });
 
   app.use(express.static(path.join(__dirname, '../public')));
 
@@ -87,7 +66,7 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use('/api/12', require('./levels/12'));
   app.use('/api/14', require('./levels/14'));
   app.use('/api/16', require('./levels/16'));
-  app.use('/api/17', require('./levels/17'));
+  app.use('/api/17', createLevel17Router(appOrigin));
   app.use('/api/18', require('./levels/18'));
   app.use('/api/20', createLevel20Router({ ...wordle, appOrigin }));
   app.use('/api', require('./levels/21').router);
@@ -95,23 +74,31 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use('/api/25', require('./levels/25'));
   app.use('/api/26', require('./levels/26'));
 
-  // 15 关同时依赖普通 HTTP 路由和后续 server 层的 WebSocket upgrade。
-  const level15 = require('./levels/15');
-  app.use('/api/15', level15.router);
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
 
-  // 全局错误处理放在应用装配末尾，兜底记录未捕获的路由异常。
-  app.use((err, _req, res, _next) => {
-    if (err.status === 400 && err.type === 'entity.parse.failed') {
-      return res.status(400).json({ error: 'invalid request body' });
+    const status = [err.status, err.statusCode].find(
+      (code) => Number.isInteger(code) && code >= 400 && code < 500
+    );
+    if (status) {
+      if (err.headers) res.set(err.headers);
+      const message =
+        status === 400 && err.type === 'entity.parse.failed'
+          ? 'invalid request body'
+          : (STATUS_CODES[status] ?? 'client error');
+      return res.status(status).type('json').json({ error: message });
     }
 
     logger.error(err.stack || err);
-    return res.status(500).json({ error: 'internal server error' });
+    return res
+      .status(500)
+      .type('json')
+      .json({ error: 'internal server error' });
   });
 
   return {
     app,
-    level15,
+    level15: createLevel15(logger),
   };
 }
 

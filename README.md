@@ -13,12 +13,12 @@ Aster Archive 是一个 Web 闯关游戏，风格接近小型 WebCTF。你需要
 ## 本地运行
 
 1. 使用 Node.js `24.14.0`，在仓库根目录运行 `npm ci`。
-2. 首次运行时，将 `config/.env.example` 复制为 `config/.env`，填入 `TLS_KEY_PATH` 和 `TLS_CERT_PATH`。
+2. 提供 `TLS_KEY_PATH` 和 `TLS_CERT_PATH`。可以通过进程环境变量设置，也可以将 `config/.env.example` 复制为 `config/.env` 后填写。相对路径以仓库根目录为基准。
 3. 运行 `npm start`，打开 [http://localhost:8080/](http://localhost:8080/)。
 
 游玩第 20 关前，分别运行两次 `openssl rand -hex 32`，将结果填入 `config/.env` 的 `WORDLE_JWT_SECRET` 和 `WORDLE_ANSWER_SECRET`。
 
-第 17 关的页面仍会请求线上服务。第 21 关的页面从当前入口查询演出安排，本地 HTTP 入口也会发送 `103 Early Hints`。线上 HTTP/2 由主站 Nginx 提供。
+本地 HTTP 和 HTTPS 默认监听 `8080` 和 `8443`。第 17 关在本地请求同源接口，从生产主站打开时请求 HTTPS `8443`。第 21 关从当前入口查询演出安排，由同一应用发送 `103 Early Hints`。线上 HTTP/2 由主站 Nginx 提供。
 
 <details>
 <summary>生成本地 TLS 证书</summary>

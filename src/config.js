@@ -1,158 +1,106 @@
-/**
- * 构件：运行配置模块
- * 作用：统一读取、校验并导出 Node 服务启动所需的环境配置。
- * 数据结构：使用 config 对象保存端口、来源、TLS 路径与日志轮转参数。
- * 控制：由入口模块和测试辅助逻辑调用，为应用装配与服务创建提供配置。
- */
-const path = require('path');
-const fs = require('fs');
+const path = require('node:path');
+const fs = require('node:fs');
 const dotenv = require('dotenv');
 
-const wordleDefaults = {
-  ttlSeconds: 900,
-};
+const projectRoot = path.resolve(__dirname, '..');
+const wordleDefaults = { ttlSeconds: 900 };
 
-// 配置读取与校验。
-// 仅处理环境变量和通用的路径存在性校验，不承担应用装配职责。
-function requireEnv(name) {
-  const value = process.env[name];
-
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`Missing required environment variable: ${name}`);
+function loadConfig({
+  env = process.env,
+  envPath = path.join(projectRoot, 'config/.env'),
+} = {}) {
+  let fileEnv = {};
+  try {
+    fileEnv = dotenv.parse(fs.readFileSync(envPath));
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      throw new Error(`Failed to load env file at ${envPath}: ${err.message}`);
+    }
   }
 
-  return value.trim();
+  const read = (name, fallback) =>
+    (env[name] ?? fileEnv[name] ?? fallback)?.trim();
+  const httpPort = readPort('HTTP_PORT', read('HTTP_PORT', '8080'));
+  const httpsPort = readPort('HTTPS_PORT', read('HTTPS_PORT', '8443'));
+  if (httpPort === httpsPort) {
+    throw new Error('HTTP_PORT and HTTPS_PORT must be different');
+  }
+
+  const defaultOrigin = new URL(`https://localhost:${httpsPort}`).origin;
+  const appOrigin = read('APP_ORIGIN', defaultOrigin);
+  const url = URL.parse(appOrigin);
+  if (
+    !url ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.origin !== appOrigin
+  ) {
+    throw new Error('APP_ORIGIN must be a serialized HTTP or HTTPS origin');
+  }
+
+  return {
+    envPath,
+    httpPort,
+    httpsPort,
+    appOrigin,
+    tlsKeyPath: readTlsPath('TLS_KEY_PATH', read('TLS_KEY_PATH')),
+    tlsCertPath: readTlsPath('TLS_CERT_PATH', read('TLS_CERT_PATH')),
+    logsDir: path.join(projectRoot, 'logs'),
+    logRotateDatePattern: read('LOG_ROTATE_DATE_PATTERN') || 'YYYY-MM-DD',
+    logRotateMaxFiles: read('LOG_ROTATE_MAX_FILES') || '14d',
+    logRotateMaxSize: read('LOG_ROTATE_MAX_SIZE') || '20m',
+    logRotateZippedArchive: readBoolean(
+      'LOG_ROTATE_ZIPPED_ARCHIVE',
+      read('LOG_ROTATE_ZIPPED_ARCHIVE') || 'true'
+    ),
+    wordle: {
+      jwtSecret: read('WORDLE_JWT_SECRET', ''),
+      answerSecret: read('WORDLE_ANSWER_SECRET', ''),
+      ttlSeconds: readPositiveInteger(
+        'WORDLE_TOKEN_TTL_SECONDS',
+        read('WORDLE_TOKEN_TTL_SECONDS') || String(wordleDefaults.ttlSeconds)
+      ),
+    },
+  };
 }
 
-function requireIntegerEnv(name) {
-  const value = requireEnv(name);
-  if (!/^-?\d+$/.test(value)) {
-    throw new Error(
-      `Environment variable ${name} must be an integer, received: ${value}`
-    );
+function readPort(name, value) {
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || port < 1 || port > 65_535) {
+    throw new Error(`${name} must be an integer between 1 and 65535`);
   }
+  return port;
+}
 
-  const parsed = Number.parseInt(value, 10);
+function readTlsPath(name, value) {
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
 
-  if (!Number.isInteger(parsed)) {
-    throw new Error(
-      `Environment variable ${name} must be an integer, received: ${value}`
-    );
+  const filePath = path.resolve(projectRoot, value);
+  if (!fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`${name} must point to a regular file: ${filePath}`);
   }
+  return filePath;
+}
 
+function readPositiveInteger(name, value) {
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || parsed < 1 || parsed > 2_147_483_647) {
+    throw new Error(`${name} must be a positive 32-bit integer`);
+  }
   return parsed;
 }
 
-function requireExistingPathEnv(name) {
-  const value = requireEnv(name);
-
-  if (!fs.existsSync(value)) {
-    throw new Error(`Path configured by ${name} does not exist: ${value}`);
-  }
-
-  return value;
+function readBoolean(name, value) {
+  const normalized = value.toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  throw new Error(`${name} must be true or false`);
 }
 
 function requireExistingPath(filePath, label) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`${label} does not exist: ${filePath}`);
   }
-
   return filePath;
 }
 
-function optionalEnv(name, defaultValue) {
-  const value = process.env[name];
-
-  if (typeof value !== 'string' || value.trim() === '') {
-    return defaultValue;
-  }
-
-  return value.trim();
-}
-
-function optionalPositiveIntegerEnv(name, defaultValue) {
-  const value = optionalEnv(name, String(defaultValue));
-  const parsed = Number(value);
-  if (!/^\d+$/.test(value) || parsed < 1 || parsed > 2_147_483_647) {
-    throw new Error(
-      `Environment variable ${name} must be a positive 32-bit integer`
-    );
-  }
-  return parsed;
-}
-
-function optionalBooleanEnv(name, defaultValue) {
-  const value = process.env[name];
-
-  if (typeof value !== 'string' || value.trim() === '') {
-    return defaultValue;
-  }
-
-  const normalized = value.trim().toLowerCase();
-
-  if (normalized === 'true') {
-    return true;
-  }
-
-  if (normalized === 'false') {
-    return false;
-  }
-
-  throw new Error(
-    `Environment variable ${name} must be true or false, received: ${value}`
-  );
-}
-
-function loadConfig() {
-  // 统一从项目内的 config/.env 加载运行配置，避免入口与测试各自维护一套解析逻辑。
-  const envPath = path.join(__dirname, '../config/.env');
-  const envResult = dotenv.config({
-    path: envPath,
-    quiet: true,
-  });
-
-  if (envResult.error) {
-    throw new Error(
-      `Failed to load env file at ${envPath}: ${envResult.error.message}`
-    );
-  }
-
-  const config = {
-    envPath,
-    httpPort: requireIntegerEnv('HTTP_PORT'),
-    httpsPort: requireIntegerEnv('HTTPS_PORT'),
-    appOrigin: requireEnv('APP_ORIGIN'),
-    tlsKeyPath: requireExistingPathEnv('TLS_KEY_PATH'),
-    tlsCertPath: requireExistingPathEnv('TLS_CERT_PATH'),
-    logsDir: path.join(__dirname, '../logs'),
-    logRotateDatePattern: optionalEnv('LOG_ROTATE_DATE_PATTERN', 'YYYY-MM-DD'),
-    logRotateMaxFiles: optionalEnv('LOG_ROTATE_MAX_FILES', '14d'),
-    logRotateMaxSize: optionalEnv('LOG_ROTATE_MAX_SIZE', '20m'),
-    logRotateZippedArchive: optionalBooleanEnv(
-      'LOG_ROTATE_ZIPPED_ARCHIVE',
-      true
-    ),
-    wordle: {
-      jwtSecret: optionalEnv('WORDLE_JWT_SECRET', ''),
-      answerSecret: optionalEnv('WORDLE_ANSWER_SECRET', ''),
-      ttlSeconds: optionalPositiveIntegerEnv(
-        'WORDLE_TOKEN_TTL_SECONDS',
-        wordleDefaults.ttlSeconds
-      ),
-    },
-  };
-
-  return config;
-}
-
-module.exports = {
-  loadConfig,
-  requireEnv,
-  requireIntegerEnv,
-  requireExistingPathEnv,
-  requireExistingPath,
-  optionalEnv,
-  optionalBooleanEnv,
-  wordleDefaults,
-};
+module.exports = { loadConfig, requireExistingPath, wordleDefaults };

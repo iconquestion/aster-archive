@@ -5,11 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const request = require('supertest');
-const {
-  createTestApp,
-  getDailyPassword,
-  getTestRuntime,
-} = require('../helpers/createTestApp');
+const { createTestApp, getDailyPassword } = require('../helpers/createTestApp');
 const level18Router = require('../../src/levels/18');
 const level22Router = require('../../src/levels/22');
 const {
@@ -173,16 +169,6 @@ function readLevel26SessionState(storageDir, sessionId) {
     fs.readFileSync(path.join(storageDir, `${sessionId}.json`), 'utf8')
   );
 }
-
-describe('Config', () => {
-  test('loads env and required local fixtures', () => {
-    const { config } = getTestRuntime();
-
-    expect(config.httpPort).toEqual(expect.any(Number));
-    expect(config.httpsPort).toEqual(expect.any(Number));
-    expect(typeof config.appOrigin).toBe('string');
-  });
-});
 
 describe('Levels 01-16 HTTP and static clues', () => {
   const app = createTestApp();

@@ -10,7 +10,7 @@ const { createApp } = require('./app');
 const { createServers } = require('./createServers');
 
 // 进程入口只负责装配配置、应用和 server，再交给 server 层启动监听。
-function main({
+async function main({
   processRef = process,
   exit = (code) => processRef.exit(code),
 } = {}) {
@@ -34,14 +34,16 @@ function main({
     logger,
   });
 
+  const starting = servers.start();
   registerShutdownHandlers({
     logger,
     servers,
+    starting,
     processRef,
     exit,
   });
 
-  servers.start();
+  await starting;
 
   return {
     config,
@@ -53,29 +55,26 @@ function main({
 function registerShutdownHandlers({
   logger,
   servers,
+  starting,
   processRef = process,
   exit = (code) => processRef.exit(code),
 }) {
-  let isStopping = false;
   let exitCode = 0;
   let shutdownPromise = null;
 
-  async function shutdown(reason, requestedExitCode) {
+  function shutdown(reason, requestedExitCode) {
     if (requestedExitCode !== 0) {
       exitCode = 1;
     }
 
-    if (isStopping) {
+    if (shutdownPromise) {
       return shutdownPromise;
     }
 
-    isStopping = true;
     logger.info(`received ${reason}, starting graceful shutdown`);
 
     shutdownPromise = Promise.resolve()
-      .then(() => {
-        return servers.stop();
-      })
+      .then(() => Promise.all([servers.stop(), starting]))
       .then(() => {
         logger.info('graceful shutdown completed');
       })
@@ -116,7 +115,10 @@ function registerShutdownHandlers({
 }
 
 if (require.main === module) {
-  main();
+  main().catch((err) => {
+    console.error(`Startup failed: ${err.stack || err}`);
+    process.exitCode = 1;
+  });
 }
 
 module.exports = {

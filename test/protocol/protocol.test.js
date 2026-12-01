@@ -12,60 +12,73 @@ describe('Protocol-specific levels', () => {
   });
 
   afterAll(async () => {
-    await runtime.close();
+    await runtime?.close();
   });
 
-  test('15 initializes a local view and updates position after a move', async () => {
-    const ws = new WebSocket(
-      `ws://127.0.0.1:${runtime.httpPort}/api/15/challenge`
-    );
-    const read = async () => JSON.parse((await once(ws, 'message'))[0]);
-    const send = (data) => {
-      const response = read();
-      ws.send(JSON.stringify(data));
-      return response;
-    };
-
-    try {
-      expect(await read()).toHaveProperty('message', expect.any(String));
-      expect(await send({ action: 'move', direction: 'up' })).toHaveProperty(
-        'error',
-        expect.any(String)
+  test.each(['ws', 'wss'])(
+    '15 initializes a local view and moves over %s',
+    async (scheme) => {
+      const port = scheme === 'ws' ? runtime.httpPort : runtime.httpsPort;
+      const ws = new WebSocket(
+        `${scheme}://127.0.0.1:${port}/api/15/challenge`,
+        { rejectUnauthorized: false }
       );
+      const read = async () => JSON.parse((await once(ws, 'message'))[0]);
+      const send = (data) => {
+        const response = read();
+        ws.send(JSON.stringify(data));
+        return response;
+      };
 
-      const start = await send({ action: 'init' });
-      expect(start.view.map((row) => row.length)).toEqual([3, 3, 3]);
-      const openNeighbor = [
-        { direction: 'up', dx: 0, dy: -1 },
-        { direction: 'down', dx: 0, dy: 1 },
-        { direction: 'left', dx: -1, dy: 0 },
-        { direction: 'right', dx: 1, dy: 0 },
-      ].find(({ dx, dy }) => start.view[1 + dy][1 + dx] === 0);
-      expect(openNeighbor).toBeDefined();
+      try {
+        expect(await read()).toHaveProperty('message', expect.any(String));
+        expect(await send({ action: 'move', direction: 'up' })).toHaveProperty(
+          'error',
+          expect.any(String)
+        );
 
-      const { direction, dx, dy } = openNeighbor;
-      const { x, y } = start.current_location;
-      const moved = await send({ action: 'move', direction });
-      expect(moved).toMatchObject({
-        success: true,
-        current_location: { x: x + dx, y: y + dy },
-      });
-      expect(moved.view.map((row) => row.length)).toEqual([3, 3, 3]);
-    } finally {
-      ws.terminate();
+        const start = await send({ action: 'init' });
+        expect(start.view.map((row) => row.length)).toEqual([3, 3, 3]);
+        const openNeighbor = [
+          { direction: 'up', dx: 0, dy: -1 },
+          { direction: 'down', dx: 0, dy: 1 },
+          { direction: 'left', dx: -1, dy: 0 },
+          { direction: 'right', dx: 1, dy: 0 },
+        ].find(({ dx, dy }) => start.view[1 + dy][1 + dx] === 0);
+        expect(openNeighbor).toBeDefined();
+
+        const { direction, dx, dy } = openNeighbor;
+        const { x, y } = start.current_location;
+        const moved = await send({ action: 'move', direction });
+        expect(moved).toMatchObject({
+          success: true,
+          current_location: { x: x + dx, y: y + dy },
+        });
+        expect(moved.view.map((row) => row.length)).toEqual([3, 3, 3]);
+      } finally {
+        ws.terminate();
+      }
     }
-  });
+  );
 
   test('17 sends a declared clue trailer after the HTTPS response body', async () => {
     const res = await request(https, {
       port: runtime.httpsPort,
       path: '/api/17',
-      headers: { Connection: 'TE', TE: 'trailers' },
+      headers: {
+        Connection: 'TE',
+        TE: 'trailers',
+        Origin: runtime.config.appOrigin,
+      },
     });
 
     const clue = /\b18-[a-z0-9]{10}\b/;
     const declared = res.headers.trailer?.toLowerCase().split(/\s*,\s*/) ?? [];
     expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe(
+      runtime.config.appOrigin
+    );
+    expect(res.headers.vary).toBe('Origin');
     expect(res.bodyText).not.toMatch(clue);
     const clueTrailer = declared.find((name) =>
       clue.test(decodeURIComponent(res.trailers[name] ?? ''))
