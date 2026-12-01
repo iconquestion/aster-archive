@@ -94,6 +94,7 @@
         start_btn.disabled = true;
 
         const API_BASE = '/api/12/';
+        let pendingLogin = null;
 
         const app = document.getElementById('app');
         const terminalStatus = document.getElementById('terminal-status');
@@ -109,7 +110,6 @@
           cashPending: false,
           cashTimer: null,
 
-          adminLoggedIn: false,
           swipeCooling: false,
         };
 
@@ -169,9 +169,9 @@
           return box;
         }
 
-        function setScreen(screen) {
+        function setScreen(screen, loginMessage) {
           state.screen = screen;
-          render();
+          render(loginMessage);
         }
 
         function cleanupCashTimer() {
@@ -187,32 +187,21 @@
           return num >= 1 && num <= 99;
         }
 
-        async function postForm(url, dataObj) {
-          const body = new URLSearchParams(dataObj).toString();
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-            },
-            body: body,
+        async function requestAdmin(path, { method = 'GET', form } = {}) {
+          const response = await fetch(API_BASE + path, {
+            method,
             credentials: 'include',
+            body: form && new URLSearchParams(form),
           });
-
-          let json;
-          try {
-            json = await response.json();
-          } catch (err) {
-            json = { message: '返回数据不是合法 JSON。' };
-          }
 
           return {
             ok: response.ok,
             status: response.status,
-            data: json,
+            data: await response.json().catch(() => null),
           };
         }
 
-        function render() {
+        function render(loginMessage) {
           app.replaceChildren();
           terminalStatus.textContent =
             state.screen === 'boot' ? '启动中' : '运行中';
@@ -237,7 +226,7 @@
               renderDelivery();
               break;
             case 'adminLogin':
-              renderAdminLogin();
+              renderAdminLogin(loginMessage);
               break;
             case 'adminPanel':
               renderAdminPanel();
@@ -331,12 +320,43 @@
           app.append(title, createActions(buyBtn, backBtn));
 
           if (state.adminEntryUnlocked) {
-            const adminBtn = createNavigationButton(
+            const resultBox = createResultBox();
+            resultBox.hidden = true;
+            const adminBtn = createButton(
               '管理员入口',
-              'adminLogin',
+              async function () {
+                if (adminBtn.disabled) return;
+                adminBtn.disabled = true;
+                resultBox.hidden = false;
+                resultBox.textContent = '正在确认登录状态…';
+
+                try {
+                  // 离开登录页后，请求仍可能签发 Cookie，等它完成再查询。
+                  if (pendingLogin) await pendingLogin.catch(() => {});
+                  if (!adminBtn.isConnected) return;
+                  const result = await requestAdmin('session');
+                  if (!adminBtn.isConnected) return;
+
+                  if (
+                    !result.ok ||
+                    typeof result.data?.authenticated !== 'boolean'
+                  ) {
+                    resultBox.textContent = '无法确认登录状态，请重试。';
+                    return;
+                  }
+
+                  setScreen(
+                    result.data.authenticated ? 'adminPanel' : 'adminLogin'
+                  );
+                } catch (err) {
+                  resultBox.textContent = '网络请求失败，请重试。';
+                } finally {
+                  adminBtn.disabled = false;
+                }
+              },
               'outline-info'
             );
-            app.append(createActions(adminBtn));
+            app.append(createActions(adminBtn), resultBox);
           }
         }
 
@@ -591,7 +611,7 @@
           );
         }
 
-        function renderAdminLogin() {
+        function renderAdminLogin(loginMessage) {
           cleanupCashTimer();
 
           const title = createEl('h2', '管理员登录', 'h4 mb-0');
@@ -613,30 +633,32 @@
 
           const resultBox = createResultBox();
 
+          resultBox.textContent = loginMessage ?? '';
+
           const loginBtn = createButton('登录', async function () {
-            resultBox.innerHTML = '';
+            if (loginBtn.disabled) return;
+            resultBox.textContent = '';
             loginBtn.disabled = true;
+            pendingLogin = requestAdmin('login', {
+              method: 'POST',
+              form: { username: 'admin', password: passwordInput.value },
+            });
 
             try {
-              const result = await postForm(API_BASE + 'login', {
-                username: 'admin',
-                password: passwordInput.value,
-              });
+              const result = await pendingLogin;
+              if (!resultBox.isConnected) return;
 
-              if (result.status !== 200) {
-                resultBox.appendChild(
-                  createEl('p', result.data.message || 'internal server error')
-                );
+              if (!result.ok || !result.data) {
+                resultBox.textContent =
+                  result.data?.message || '登录失败，请重试。';
                 return;
               }
 
-              resultBox.appendChild(createEl('p', result.data.message));
-
-              state.adminLoggedIn = true;
               setScreen('adminPanel');
             } catch (err) {
-              resultBox.appendChild(createEl('p', '网络请求失败。'));
+              resultBox.textContent = '网络请求失败，请重试。';
             } finally {
+              pendingLogin = null;
               loginBtn.disabled = false;
             }
           });
@@ -670,50 +692,64 @@
           roomInput.value = state.selectedRoom || '';
 
           const resultBox = createResultBox();
+          let pendingRoomQuery = null;
 
           const queryBtn = createButton('查询房间信息', async function () {
-            resultBox.innerHTML = '';
+            if (queryBtn.disabled) return;
+            resultBox.textContent = '';
             const roomValue = roomInput.value.trim();
             state.selectedRoom = roomValue;
 
-            if (!/^\d+$/.test(roomValue)) {
-              resultBox.appendChild(createEl('p', '房间号仅支持数字。'));
+            if (!/^[1-9]\d?$/.test(roomValue)) {
+              resultBox.textContent = '房间号必须为 1–99 的整数。';
               return;
             }
 
             queryBtn.disabled = true;
+            const query = new URLSearchParams({ room_id: roomValue });
+            const request = requestAdmin('get_room_info?' + query).catch(
+              () => null
+            );
+            pendingRoomQuery = request;
 
-            try {
-              const result = await getWithQuery(API_BASE + 'get_room_info', {
-                room_id: roomValue,
-              });
+            const result = await request;
+            if (pendingRoomQuery !== request) return;
+            pendingRoomQuery = null;
+            queryBtn.disabled = false;
 
-              if (result.status !== 200) {
-                resultBox.appendChild(createEl('p', result.data.message));
-                return;
-              }
-
-              resultBox.appendChild(createEl('p', result.data.message));
-
-              Object.keys(result.data).forEach(function (key) {
-                if (key === 'message') return;
-                const value = result.data[key];
-                resultBox.appendChild(
-                  createEl('p', key + ': ' + String(value))
-                );
-              });
-            } catch (err) {
-              resultBox.appendChild(createEl('p', '网络请求失败。'));
-            } finally {
-              queryBtn.disabled = false;
+            if (result?.status === 401) {
+              setScreen('adminLogin', '会话已失效，请重新登录。');
+              return;
             }
+
+            resultBox.textContent = result
+              ? result.data?.message || '查询失败，请重试。'
+              : '网络请求失败，请重试。';
           });
 
-          const backBtn = createButton(
+          const logoutBtn = createButton(
             '退出管理员面板',
-            function () {
-              state.adminLoggedIn = false;
-              setScreen('mainMenu');
+            async function () {
+              if (logoutBtn.disabled) return;
+              pendingRoomQuery = null;
+              queryBtn.disabled = logoutBtn.disabled = true;
+              resultBox.textContent = '';
+
+              try {
+                const result = await requestAdmin('logout', { method: 'POST' });
+                if (!result.ok || !result.data) {
+                  resultBox.textContent =
+                    result.data?.message || '退出失败，请重试。';
+                  return;
+                }
+
+                setScreen('mainMenu');
+              } catch (err) {
+                resultBox.textContent =
+                  '网络请求失败，退出状态无法确认，请重试。';
+              } finally {
+                queryBtn.disabled = logoutBtn.disabled = false;
+              }
             },
             'outline-light'
           );
@@ -722,30 +758,9 @@
             title,
             intro,
             createField('admin-room', '查询房间号', roomInput),
-            createActions(queryBtn, backBtn),
+            createActions(queryBtn, logoutBtn),
             resultBox
           );
-        }
-
-        async function getWithQuery(url, queryObj) {
-          const query = new URLSearchParams(queryObj).toString();
-          const response = await fetch(url + '?' + query, {
-            method: 'GET',
-            credentials: 'include',
-          });
-
-          let json;
-          try {
-            json = await response.json();
-          } catch (err) {
-            json = { message: '返回数据不是合法 JSON。' };
-          }
-
-          return {
-            ok: response.ok,
-            status: response.status,
-            data: json,
-          };
         }
 
         render();

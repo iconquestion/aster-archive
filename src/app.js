@@ -10,6 +10,7 @@ const { STATUS_CODES } = require('node:http');
 const path = require('path');
 const serveIndex = require('serve-index');
 const { requireExistingPath } = require('./config');
+const { createLevel12Router } = require('./levels/12');
 const { createLevel15 } = require('./levels/15');
 const { createLevel17Router } = require('./levels/17');
 const { createLevel20Router } = require('./levels/20');
@@ -27,6 +28,12 @@ function createApp({ appOrigin, logger, wordle }) {
     path.join(__dirname, '../node_modules/bootstrap'),
     'Bootstrap directory'
   );
+
+  // 解析请求体失败时，认证响应也须禁止缓存。
+  app.use('/api/12', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
@@ -63,7 +70,7 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use('/api/05', require('./levels/05'));
   app.use('/api/06', require('./levels/06'));
   app.use('/api/07', require('./levels/07'));
-  app.use('/api/12', require('./levels/12'));
+  app.use('/api/12', createLevel12Router({ appOrigin }));
   app.use('/api/14', require('./levels/14'));
   app.use('/api/16', require('./levels/16'));
   app.use('/api/17', createLevel17Router(appOrigin));

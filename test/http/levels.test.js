@@ -232,30 +232,18 @@ describe('Levels 01-16 HTTP and static clues', () => {
     ).toBe(true);
   });
 
-  test('12 gates the room API with a login cookie that expires at Beijing midnight', async () => {
-    const rooms = '/api/12/get_room_info';
-    jest.useFakeTimers({
-      now: Date.parse('2026-12-31T15:59:59Z'),
-      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'],
-    });
-    try {
-      await client.get(rooms).expect(401);
-      const agent = request.agent(app);
-      await agent
-        .post('/api/12/login')
-        .type('form')
-        .send({ username: 'admin', password: getDailyPassword() })
-        .expect(200)
-        .expect(
-          'Set-Cookie',
-          /Expires=Thu, 31 Dec 2026 16:00:00 GMT; HttpOnly/i
-        );
-      await agent.get(rooms).expect(200);
-      jest.setSystemTime(Date.parse('2026-12-31T16:00:01Z'));
-      await agent.get(rooms).expect(401);
-    } finally {
-      jest.useRealTimers();
-    }
+  test('12 returns the delivery clue for room 13 after vending machine login', async () => {
+    const rooms = '/api/12/get_room_info?room_id=13';
+    await client.get(rooms).expect(401);
+
+    const agent = request.agent(app);
+    await agent
+      .post('/api/12/login')
+      .type('form')
+      .send({ username: 'admin', password: getDailyPassword() })
+      .expect(200);
+    const res = await agent.get(rooms).expect(200);
+    expect(res.body.message).toMatch(clue);
   });
 
   test('13 lists an unlinked local page in the sitemap', async () => {

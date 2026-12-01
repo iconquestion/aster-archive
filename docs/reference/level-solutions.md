@@ -341,7 +341,7 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
 
 - 开机后，在欢迎页点击「搭载最新 AI 系统!」五次，再点「开始」。主菜单会显示「管理员入口」。
 
-- 登录成功会下发一个名为 `bibilabu` 的 Cookie。
+- 登录成功后下发 `bibilabu` Cookie。Cookie 持有服务端签发的随机 Session ID，作用域为 `/api/12`，会话在下一个北京时间零点到期。
 
 - 管理员面板查询 13 号房间时会显示配送备注，其中有绕过封闭楼梯的路线和下一关旗标。
 
@@ -369,7 +369,7 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    当前实现会在服务端代码中，基于固定 secret 和当天日期生成一个当日有效的四位数字密码。
 
    这个密码：
-   - 每天轮换一次
+   - 在北京时间零点轮换
    - 同一天内保持稳定
    - 保留前导 `0`，因此应视为四位数字字符串而不是普通数字
    - 在服务进程内按天缓存，因此高频爆破时不会为每次请求重复计算哈希
@@ -385,14 +385,14 @@ https://cyberchef.org/#recipe=From_Hex('Auto')From_Base64('A-Za-z0-9%2B/%3D',tru
    同时设置 Cookie，例如：
 
    ```http
-   Set-Cookie: bibilabu=<当日四位密码>; Path=/api/12/get_room_info; HttpOnly; ...
+   Set-Cookie: bibilabu=<64 位十六进制 Session ID>; Path=/api/12; Expires=...; HttpOnly; Secure; SameSite=Lax
    ```
 
 5. 继续请求受保护接口。
 
    `GET https://www.iconquestion.com/api/12/get_room_info?room_id=13`
 
-   并携带刚才的 Cookie。
+   浏览器会自动携带登录时收到的 Cookie。使用独立的 HTTP 客户端时，保留服务端签发的 Cookie 再查询。若接口返回 `401`，需重新登录。
 
 6. 查看响应的 `message`。配送备注提示走屋外应急楼梯，「联系电话」后是下一关旗标。
 
@@ -851,7 +851,7 @@ curl http://localhost:8080/api/guest-guide.md
 3. 查看英文分支返回的介绍文本。
 
    ```txt
-   ... provides multilingual service at 23-f6y5v4v0k0 hours ...
+   Please quote reception reference 23-f6y5v4v0k0 when collecting your guest pass at the front desk.
    ```
 
 4. 从返回文本中提取下一关路径 `23-f6y5v4v0k0`。
