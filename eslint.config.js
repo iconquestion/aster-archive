@@ -78,5 +78,13 @@ module.exports = [
       ],
     },
   },
+  {
+    files: ['public/23-f6y5v4v0k0/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: globals.browser,
+    },
+  },
   eslintConfigPrettier,
 ];
