@@ -66,7 +66,7 @@
 
 本地在仓库根目录运行 `node status/index.js`，访问 `http://127.0.0.1:3001/`。服务默认检测 `https://www.iconquestion.com/api/status`；本地验证其他入口可设置 `STATUS_PUBLIC_URL`。Status 直接在当前版本目录运行该版本的 Jest 和完整测试，不复制代码、不在探测时安装依赖。测试使用该版本的配置和证书；每轮的临时文件与测试日志放在独立临时目录，测试结束或超时后清理。测试超时为 2 分钟。
 
-部署时先发布包含 `status/`、测试文件和全部依赖的版本，然后安装以下 systemd 服务；路径和 Node.js 位置沿用本机部署配置。服务使用现有 `aster-archive` 用户，以便读取应用配置和证书。`StateDirectory` 保存单个 `data.json`，不随版本切换删除；服务默认只监听本机，通过单独域名的现有 HTTPS Nginx 站点反向代理到 `127.0.0.1:3001`。
+部署时先发布包含 `status/`、测试文件和全部依赖的版本，然后安装以下 systemd 服务；路径和 Node.js 位置沿用本机部署配置。服务使用现有 `aster-archive` 用户，以便读取应用配置和证书。`StateDirectory` 保存单个 `data.json`，不随版本切换删除；服务默认只监听本机，通过主站 HTTPS 的 `/status/` 路径反向代理到 `127.0.0.1:3001`。
 
 ```ini
 [Unit]
@@ -91,7 +91,22 @@ KillMode=control-group
 WantedBy=multi-user.target
 ```
 
-例如保存为 `/etc/systemd/system/aster-status.service` 后执行 `systemctl daemon-reload` 和 `systemctl enable --now aster-status`。只运行一个 Status 实例。反向代理配置中的站点入口可使用 `location / { proxy_pass http://127.0.0.1:3001; }`；域名和 TLS 按服务器现有方式配置。需要更换监听地址或端口时，可设置 `STATUS_HOST` 和 `STATUS_PORT`。Status 自身的代码更新后重启该服务；它每轮从 `current` 解析测试版本，不需要重启即可检测新版 AA。测试期间若版本发生切换，该轮结果不会使用。
+例如保存为 `/etc/systemd/system/aster-status.service` 后执行 `systemctl daemon-reload` 和 `systemctl enable --now aster-status`。若主服务通过 systemd 环境变量覆盖 `TLS_KEY_PATH` 或 `TLS_CERT_PATH`，也需在 Status 单元中配置相同的值。只运行一个 Status 实例。
+
+在主站 HTTPS 的 Nginx `server` 中添加以下配置，末尾的 `/` 用于去掉转发前缀：
+
+```nginx
+location = /status {
+    return 301 /status/;
+}
+
+location ^~ /status/ {
+    proxy_pass http://127.0.0.1:3001/;
+    proxy_set_header Host $host;
+}
+```
+
+需要更换监听地址或端口时，可设置 `STATUS_HOST` 和 `STATUS_PORT`。Status 自身的代码更新后重启该服务；它每轮从 `current` 解析测试版本，不需要重启即可检测新版 AA。测试期间若版本发生切换，该轮结果不会使用。
 
 启动立即探测，之后每 5 分钟探测一次，不重叠。只有完整 Jest 套件全部通过、没有未验证的跳过项，且公网健康接口返回预期结果时才显示 Operational；断言或公网检查失败显示 Failed，执行异常、超时、未完成和超过 10 分钟的结果显示 Unknown。重启或发布版本变化后，等待该版本的新结果。关卡状态按 `levelNN.test.js` 文件名或测试标题开头的关卡编号识别；没有对应测试的关卡显示 Unknown。新增测试应沿用这些命名方式。
 

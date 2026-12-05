@@ -326,7 +326,7 @@
 
       async function refresh() {
         try {
-          const response = await fetch('/api/status', {
+          const response = await fetch('./api/status', {
             cache: 'no-store',
             signal: AbortSignal.timeout(8000),
           });
