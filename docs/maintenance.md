@@ -11,7 +11,7 @@
 | HTTP     | `8080`（`HTTP_PORT`）  | 共用的 Express 应用与 WebSocket 升级，生产 Nginx 的应用上游    |
 | HTTPS    | `8443`（`HTTPS_PORT`） | 共用的 Express 应用与 WebSocket 升级，供第 17、26 关跨端口直连 |
 
-配置按进程环境变量、可选的 `config/.env`、默认值的顺序查找。`APP_ORIGIN` 默认使用本机 HTTPS Origin。在生产配置中填写 `https://www.iconquestion.com`，供第 17 关跨端口请求和第 20 关 Cookie 策略使用。`TLS_KEY_PATH` 和 `TLS_CERT_PATH` 必填，需指向常规文件。相对路径从项目根目录解析，生产部署可使用绝对路径指向共享证书。日志写入项目的 `logs/`，按日轮转。 [配置加载](../src/config.js) · [配置示例](../config/.env.example)
+配置按进程环境变量、可选的 `config/.env`、默认值的顺序查找。`APP_ORIGIN` 默认使用本机 HTTPS Origin。在生产配置中填写 `https://www.iconquestion.com`，供第 17 关跨端口请求和第 20 关 Cookie 策略使用。`TLS_KEY_PATH` 和 `TLS_CERT_PATH` 必填，需指向常规文件。相对路径从项目根目录解析，生产部署可使用绝对路径指向共享证书。日志默认写入项目的 `logs/`，可用 `LOGS_DIR` 指定其他目录，按日轮转。 [配置加载](../src/config.js) · [配置示例](../config/.env.example)
 
 两个端口都绑定后才记录启动成功。配置错误或端口占用会导致进程以非零状态退出。收到 `SIGTERM` 或 `SIGINT` 后，停止接入并给现有 HTTP 请求和 WebSocket 连接最多 5 秒收尾。超时后强制关闭剩余连接，并再等最多 1 秒确认清理完成。 [进程入口](../src/index.js) · [监听服务](../src/createServers.js)
 
@@ -50,9 +50,9 @@
 
 ## 发布产物
 
-每次 `main` 推送通过检查后，工作流将当前提交与上一次成功的 `main` 推送运行比较。比较范围包括打包脚本归档的 `src/`、`public/`、包清单、锁文件、许可证，以及影响归档、打包或部署的 `.gitattributes`、CI 工作流、打包脚本和服务器发布脚本。范围内无差异时跳过打包和部署。若此前有尚未发布的改动，或无法取得比较基准，本次仍会发布已经验证的提交。调整归档范围时须同步更新工作流的比较范围。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
+每次 `main` 推送通过检查后，工作流将当前提交与上一次成功的 `main` 推送运行比较。比较范围包括打包脚本归档的 `src/`、`public/`、`test/`、`status/`、Jest 配置、包清单、锁文件、许可证，以及影响归档、打包或部署的 `.gitattributes`、CI 工作流、打包脚本和服务器发布脚本。范围内无差异时跳过打包和部署。若此前有尚未发布的改动，或无法取得比较基准，本次仍会发布已经验证的提交。调整归档范围时须同步更新工作流的比较范围。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
 
-打包任务在 Ubuntu 上为本次通过 `ci-gate` 的提交归档应用、静态资源和生产依赖。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。
+打包任务在 Ubuntu 上为本次通过 `ci-gate` 的提交归档应用、静态资源、测试代码和全部依赖（包括 Jest）。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。
 
 同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`。脚本把每个版本的 `config/.env` 链接到 `/etc/aster-archive/production.env`，随后切换 `current` 并重启 `aster-archive.service`。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
 
@@ -61,6 +61,41 @@
 启用重试前，先将本版本的 `scripts/deploy-release.sh` 同步到服务器安装的发布入口。新工作流在上传头中声明 30 秒限时，旧发布入口会在接收压缩包前拒绝该请求。新发布入口也能处理原有上传头。 [CI 工作流](../.github/workflows/ci.yml) · [服务器发布脚本](../scripts/deploy-release.sh)
 
 第 21 关改用序曲文本后，合入触发自动部署前也需同步本版本的发布入口；旧入口无法识别新资源，可能误判并回滚。
+
+## 独立 Status 服务
+
+本地在仓库根目录运行 `node status/index.js`，访问 `http://127.0.0.1:3001/`。服务默认检测 `https://www.iconquestion.com/api/status`；本地验证其他入口可设置 `STATUS_PUBLIC_URL`。Status 直接在当前版本目录运行该版本的 Jest 和完整测试，不复制代码、不在探测时安装依赖。测试使用该版本的配置和证书；每轮的临时文件与测试日志放在独立临时目录，测试结束或超时后清理。测试超时为 2 分钟。
+
+部署时先发布包含 `status/`、测试文件和全部依赖的版本，然后安装以下 systemd 服务；路径和 Node.js 位置沿用本机部署配置。服务使用现有 `aster-archive` 用户，以便读取应用配置和证书。`StateDirectory` 保存单个 `data.json`，不随版本切换删除；服务默认只监听本机，通过单独域名的现有 HTTPS Nginx 站点反向代理到 `127.0.0.1:3001`。
+
+```ini
+[Unit]
+Description=Aster Archive Status
+After=network-online.target
+
+[Service]
+User=aster-archive
+StateDirectory=aster-status
+RuntimeDirectory=aster-status
+Environment=PATH=/usr/local/node/bin:/usr/bin:/bin
+Environment=TMPDIR=/run/aster-status
+Environment=STATUS_RELEASE_PATH=/var/www/aster-archive/current
+Environment=STATUS_DATA_FILE=/var/lib/aster-status/data.json
+ExecStart=/usr/local/node/bin/node /var/www/aster-archive/current/status/index.js
+Restart=on-failure
+Nice=10
+IOSchedulingClass=idle
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
+```
+
+例如保存为 `/etc/systemd/system/aster-status.service` 后执行 `systemctl daemon-reload` 和 `systemctl enable --now aster-status`。只运行一个 Status 实例。反向代理配置中的站点入口可使用 `location / { proxy_pass http://127.0.0.1:3001; }`；域名和 TLS 按服务器现有方式配置。需要更换监听地址或端口时，可设置 `STATUS_HOST` 和 `STATUS_PORT`。Status 自身的代码更新后重启该服务；它每轮从 `current` 解析测试版本，不需要重启即可检测新版 AA。测试期间若版本发生切换，该轮结果不会使用。
+
+启动立即探测，之后每 5 分钟探测一次，不重叠。只有完整 Jest 套件全部通过、没有未验证的跳过项，且公网健康接口返回预期结果时才显示 Operational；断言或公网检查失败显示 Failed，执行异常、超时、未完成和超过 10 分钟的结果显示 Unknown。重启或发布版本变化后，等待该版本的新结果。关卡状态按 `levelNN.test.js` 文件名或测试标题开头的关卡编号识别；没有对应测试的关卡显示 Unknown。新增测试应沿用这些命名方式。
+
+历史按 UTC 日保存最近 30 天的有效成功和失败轮数，Unknown 不计入采样可用率；这一比例不是精确在线时长。状态只代表本地自动化测试和一次公网健康检查，不能替代生产入口的协议或浏览器验收。Status 与主站位于同一台机器时，整机或网络故障也可能使 Status 无法访问。
 
 ## 自动化测试
 
@@ -77,10 +112,10 @@
 | 脱敏档案             | 第 25 关验证按编号取得密文、Worker 解密与脱敏；浏览器行为和缓存按下节复核。 [接口测试](../test/http/levels.test.js) · [Worker 测试](../test/http/level25.test.js)                                               |
 | 远程移交             | 第 26 关通过正式应用检查预检、JSON 与表单提交和回执响应头。真实浏览器行为按下节复核。 [接口测试](../test/http/level26.test.js)                                                                                  |
 | 售货机认证           | 第 12 关通过正式 Express 应用验证凭据分离、会话隔离、重新登录和退出、北京时间午夜过期、输入校验及 Cookie 属性。 [售货机认证测试](../test/http/level12.test.js)                                                  |
-| Wordle               | 第 20 关通过正式 Express 应用验证签名、逐位反馈、次数边界、并发猜测、重置、令牌到期、跨实例一致性和通关返回值。 [Wordle 测试](../test/http/wordle.test.js)                                                      |
+| Wordle               | 第 20 关通过正式 Express 应用验证签名、逐位反馈、次数边界、并发猜测、重置、令牌到期、跨实例一致性和通关返回值。 [Wordle 测试](../test/http/level20.test.js)                                                     |
 | 安保档案             | 第 23 关验证 AES-GCM 响应、WASM 认证解密及脚本 SRI 与实际文件一致。 [档案测试](../test/http/level23.test.js)                                                                                                    |
 
-第 01–17 关的自动化测试覆盖可单独观察的线索和协议行为。第 19 关检查字体资源可加载、题面包含反查所需的字母，以及下一关入口可访问。完整解题、题面引导和关卡衔接按下节人工复核。
+现有自动化覆盖部分第 01–17 关可单独观察的线索和协议行为；第 10、11 关目前没有对应自动化测试。第 19 关检查字体资源可加载、题面包含反查所需的字母，以及下一关入口可访问。完整解题、题面引导和关卡衔接按下节人工复核。
 
 重建第 19 关字体时，在 Python 3.10 或更新版本的环境中安装 `fonttools[woff]`，再从仓库根目录运行 `python scripts/build-level-19-fonts.py`。脚本从固定的上游版本生成正体、斜体和许可文件，一并纳入发布产物。 [字体构建脚本（含剧透）](../scripts/build-level-19-fonts.py)
 

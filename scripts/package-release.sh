@@ -16,12 +16,13 @@ trap 'rm -rf -- "$staging"' EXIT
 
 mkdir -- "$staging/release"
 git -C "$repo_root" archive "$revision" -- \
-  src public package.json package-lock.json LICENSE LICENSE-CC-BY-NC-SA-4.0 |
+  src public test status jest.config.js \
+  package.json package-lock.json LICENSE LICENSE-CC-BY-NC-SA-4.0 |
   tar -xf - -C "$staging/release"
 
 (
   cd "$staging/release"
-  npm ci --omit=dev --no-audit --no-fund
+  npm ci --include=dev --no-audit --no-fund
   printf '%s\n' "$revision" > REVISION
 )
 (

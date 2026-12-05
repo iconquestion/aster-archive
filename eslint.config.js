@@ -29,7 +29,7 @@ module.exports = [
     },
   },
   {
-    files: ['src/**/*.js'],
+    files: ['src/**/*.js', 'status/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

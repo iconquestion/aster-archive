@@ -51,6 +51,7 @@ npm run format:check
 
 - [产品与关卡意图](./docs/product-game-intent.md)
 - [维护指南](./docs/maintenance.md) · [系统契约](./docs/system-contract.md)
+- [独立 Status 服务](./docs/maintenance.md#独立-status-服务)
 - [世界观](./docs/reference/worldbuilding-guide.md) · [UI 设计指南](./docs/reference/ui-design-guidelines.md)
 - [贡献指南](./CONTRIBUTING.md)
 

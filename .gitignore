@@ -9,6 +9,8 @@ npm-debug.log*
 # Test coverage
 coverage/
 wasm/level23/target/
+status/data.json
+status/data.json.*.tmp
 
 # Local environment overrides
 .env

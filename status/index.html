@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Aster Archive Status</title>
+    <style>
+      :root {
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        color: #212529;
+        background: #f2f5f9;
+        font-synthesis: none;
+        --green: #198754;
+        --red: #c93443;
+        --gray: #89939e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(
+            circle at top,
+            rgba(13, 110, 253, 0.1),
+            transparent 35%
+          ),
+          linear-gradient(180deg, #f8f9fa, #eef2f7);
+      }
+      main {
+        width: min(100% - 2rem, 760px);
+        margin: 0 auto;
+        padding: 4.5rem 0;
+      }
+      h1 {
+        margin: 0 0 2rem;
+        font-size: clamp(1.8rem, 4vw, 2.5rem);
+        letter-spacing: -0.035em;
+      }
+      h2 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .card {
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid #e8edf3;
+        border-radius: 1.25rem;
+        box-shadow: 0 10px 36px rgba(42, 61, 89, 0.06);
+      }
+      .overview {
+        padding: 1.75rem;
+      }
+      .status-heading {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 0;
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+      .dot {
+        width: 0.75rem;
+        height: 0.75rem;
+        border-radius: 50%;
+        flex: 0 0 auto;
+        background: var(--gray);
+      }
+      .operational {
+        --state-color: var(--green);
+      }
+      .failed {
+        --state-color: var(--red);
+      }
+      .unknown {
+        --state-color: var(--gray);
+      }
+      .dot,
+      .day {
+        background: var(--state-color, var(--gray));
+      }
+      .meta {
+        color: #6c757d;
+        font-size: 0.875rem;
+        line-height: 1.55;
+      }
+      .last-test {
+        margin: 0.65rem 0 2rem 1.5rem;
+      }
+      .history-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        margin-bottom: 0.85rem;
+      }
+      .history {
+        display: grid;
+        grid-template-columns: repeat(30, minmax(0, 1fr));
+        gap: clamp(2px, 0.5vw, 4px);
+      }
+      .day {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        padding: 0;
+        border: 0;
+        border-radius: 3px;
+        cursor: pointer;
+      }
+      .day:hover,
+      .day:focus-visible {
+        outline: 2px solid #294a71;
+        outline-offset: 2px;
+      }
+      .history-labels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.5rem;
+      }
+      .day-info {
+        min-height: 2.6em;
+        margin: 0.9rem 0 0;
+      }
+      .details {
+        margin-top: 1.25rem;
+        overflow: hidden;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1.35rem 1.75rem;
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '⌄';
+        color: #6c757d;
+        font-size: 1.3rem;
+        line-height: 1;
+      }
+      details[open] summary::after {
+        transform: rotate(180deg);
+      }
+      .details-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      .count {
+        margin-left: auto;
+        text-align: right;
+      }
+      .levels {
+        margin: 0;
+        padding: 0 1.75rem 0.65rem;
+        list-style: none;
+      }
+      .level {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 3.15rem;
+        border-top: 1px solid #eef1f4;
+        font-size: 0.95rem;
+      }
+      .level-state {
+        color: var(--state-color, var(--gray));
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .level-state span {
+        display: inline-block;
+        width: 1.2em;
+        text-align: right;
+      }
+      @media (max-width: 480px) {
+        main {
+          padding: 2.5rem 0;
+        }
+        .overview {
+          padding: 1.25rem;
+        }
+        summary {
+          padding: 1.15rem 1.25rem;
+        }
+        .levels {
+          padding: 0 1.25rem 0.5rem;
+        }
+        .last-test {
+          margin-bottom: 1.6rem;
+        }
+        .day {
+          border-radius: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Aster Archive Status</h1>
+      <section class="card overview" aria-label="Global status">
+        <p id="global" class="status-heading unknown" role="status">
+          <span class="dot"></span><span>Status unknown</span>
+        </p>
+        <p id="last-test" class="meta last-test">No valid test result yet.</p>
+        <div class="history-heading">
+          <h2>Last 30 days</h2>
+          <span class="meta">UTC</span>
+        </div>
+        <div
+          id="history"
+          class="history"
+          aria-label="Daily status history"
+        ></div>
+        <div class="meta history-labels">
+          <span>29 days ago</span><span>Today</span>
+        </div>
+        <p id="day-info" class="meta day-info" aria-live="polite">
+          Hover, focus, or select a day for its results. Sample availability is
+          not exact uptime.
+        </p>
+      </section>
+      <details class="card details" open>
+        <summary>
+          <span class="details-title">Details</span
+          ><span id="count" class="meta count">Loading levels</span>
+        </summary>
+        <ul id="levels" class="levels"></ul>
+      </details>
+    </main>
+    <script>
+      const labels = {
+        operational: 'Operational',
+        failed: 'Failed',
+        unknown: 'Unknown',
+      };
+      const symbols = { operational: '✓', failed: '×', unknown: '–' };
+      let latest = null;
+      let selectedDay = null;
+
+      function showDay(date, counts) {
+        selectedDay = date;
+        const passed = counts?.passed || 0;
+        const failed = counts?.failed || 0;
+        const total = passed + failed;
+        const rate = total
+          ? `${((passed / total) * 100).toFixed(1)}%`
+          : 'No samples';
+        document.getElementById('day-info').textContent =
+          `${date} UTC · ${passed} passed · ${failed} failed · ${rate} sample availability. Sample availability is not exact uptime.`;
+      }
+
+      function render(data) {
+        const global = document.getElementById('global');
+        const state = labels[data.status] ? data.status : 'unknown';
+        global.className = `status-heading ${state}`;
+        global.lastElementChild.textContent = labels[state];
+        document.getElementById('last-test').textContent = data.lastTestAt
+          ? `Last valid test: ${new Date(data.lastTestAt).toLocaleString()}`
+          : 'No valid test result yet.';
+
+        const history = document.getElementById('history');
+        history.replaceChildren();
+        const today = Math.floor(Date.now() / 86400000);
+        for (let day = today - 29; day <= today; day++) {
+          const date = new Date(day * 86400000).toISOString().slice(0, 10);
+          const counts = data.history[date];
+          const dayState = counts?.failed
+            ? 'failed'
+            : counts?.passed
+              ? 'operational'
+              : 'unknown';
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = `day ${dayState}`;
+          button.setAttribute(
+            'aria-label',
+            `${date} UTC, ${counts?.passed || 0} passed, ${counts?.failed || 0} failed`
+          );
+          button.title = `${date} UTC · ${counts?.passed || 0} passed · ${counts?.failed || 0} failed`;
+          for (const event of ['mouseenter', 'focus', 'click'])
+            button.addEventListener(event, () => showDay(date, counts));
+          history.append(button);
+        }
+        if (selectedDay) showDay(selectedDay, data.history[selectedDay]);
+
+        const entries = Object.entries(data.levels).sort(([a], [b]) =>
+          a.localeCompare(b)
+        );
+        const passed = entries.filter(
+          ([, value]) => value === 'operational'
+        ).length;
+        document.getElementById('count').textContent =
+          `${passed}/${entries.length} levels passed`;
+        const levels = document.getElementById('levels');
+        levels.replaceChildren();
+        for (const [number, value] of entries) {
+          const levelState = labels[value] ? value : 'unknown';
+          const item = document.createElement('li');
+          item.className = 'level';
+          const name = document.createElement('span');
+          name.textContent = `Level ${number}`;
+          const status = document.createElement('span');
+          status.className = `level-state ${levelState}`;
+          status.textContent = labels[levelState] + ' ';
+          const symbol = document.createElement('span');
+          symbol.setAttribute('aria-hidden', 'true');
+          symbol.textContent = symbols[levelState];
+          status.append(symbol);
+          item.append(name, status);
+          levels.append(item);
+        }
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch('/api/status', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!response.ok) throw new Error('Unavailable');
+          latest = await response.json();
+          render(latest);
+        } catch {
+          if (latest)
+            render({
+              ...latest,
+              status: 'unknown',
+              levels: Object.fromEntries(
+                Object.keys(latest.levels).map((level) => [level, 'unknown'])
+              ),
+            });
+        }
+      }
+      refresh();
+      setInterval(refresh, 30000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refresh();
+      });
+    </script>
+  </body>
+</html>
