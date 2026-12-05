@@ -144,13 +144,16 @@ describe('Levels 01-16 HTTP and static clues', () => {
     const rooms = '/api/12/get_room_info?room_id=13';
     await client.get(rooms).expect(401);
 
-    const agent = request.agent(app);
-    await agent
+    const login = await client
       .post('/api/12/login')
       .type('form')
       .send({ username: 'admin', password: getDailyPassword() })
       .expect(200);
-    const res = await agent.get(rooms).expect(200);
+    // The local HTTP client cannot automatically send a Secure cookie.
+    const cookie = login.headers['set-cookie']
+      .find((value) => value.includes('Path=/api/12;'))
+      .split(';', 1)[0];
+    const res = await client.get(rooms).set('Cookie', cookie).expect(200);
     expect(res.body.message).toMatch(clue);
   });
 

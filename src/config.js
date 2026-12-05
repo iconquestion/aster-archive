@@ -44,7 +44,7 @@ function loadConfig({
     appOrigin,
     tlsKeyPath: readTlsPath('TLS_KEY_PATH', read('TLS_KEY_PATH')),
     tlsCertPath: readTlsPath('TLS_CERT_PATH', read('TLS_CERT_PATH')),
-    logsDir: path.join(projectRoot, 'logs'),
+    logsDir: path.resolve(projectRoot, read('LOGS_DIR') || 'logs'),
     logRotateDatePattern: read('LOG_ROTATE_DATE_PATTERN') || 'YYYY-MM-DD',
     logRotateMaxFiles: read('LOG_ROTATE_MAX_FILES') || '14d',
     logRotateMaxSize: read('LOG_ROTATE_MAX_SIZE') || '20m',

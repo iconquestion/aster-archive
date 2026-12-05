@@ -3,9 +3,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadConfig } = require('../src/config');
 
+// loadConfig checks that the paths refer to regular files; it does not parse TLS.
 const tls = {
-  TLS_KEY_PATH: 'config/.ci-tls/key.pem',
-  TLS_CERT_PATH: 'config/.ci-tls/cert.pem',
+  TLS_KEY_PATH: 'test/config.test.js',
+  TLS_CERT_PATH: 'jest.config.js',
 };
 let tempDir;
 let missingEnvPath;
@@ -31,6 +32,7 @@ test('accepts a missing env file and resolves relative TLS paths from the projec
     appOrigin: 'https://localhost:8443',
     tlsKeyPath: path.join(projectRoot, tls.TLS_KEY_PATH),
     tlsCertPath: path.join(projectRoot, tls.TLS_CERT_PATH),
+    logsDir: path.join(projectRoot, 'logs'),
     wordle: { ttlSeconds: 900 },
   });
 });
@@ -38,11 +40,12 @@ test('accepts a missing env file and resolves relative TLS paths from the projec
 test('prefers process settings over file settings and defaults', () => {
   const envPath = path.join(tempDir, '.env');
   fs.writeFileSync(envPath, 'HTTP_PORT=8000\nHTTPS_PORT=9000\n');
-  const env = { ...tls, HTTP_PORT: '8001' };
+  const env = { ...tls, HTTP_PORT: '8001', LOGS_DIR: 'test-logs' };
   expect(loadConfig({ env, envPath })).toMatchObject({
     httpPort: 8001,
     httpsPort: 9000,
     appOrigin: 'https://localhost:9000',
+    logsDir: path.resolve(__dirname, '../test-logs'),
   });
   expect(env).not.toHaveProperty('HTTPS_PORT');
 });
