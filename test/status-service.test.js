@@ -3,6 +3,7 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
+const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const {
@@ -20,6 +21,29 @@ const {
 const levels = Array.from({ length: 26 }, (_, index) =>
   String(index + 1).padStart(2, '0')
 );
+
+test.each([
+  ['https://example.test/', '/api/status'],
+  ['https://example.test/status/', '/status/api/status'],
+])('status page requests the API relative to %s', async (pageUrl, expected) => {
+  const html = await fs.readFile(
+    path.join(__dirname, '../status/index.html'),
+    'utf8'
+  );
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  expect(script).toBeDefined();
+  const requested = [];
+  vm.runInNewContext(script, {
+    document: { addEventListener() {} },
+    fetch: (url) => {
+      requested.push(new URL(url, pageUrl).pathname);
+      return Promise.resolve({ ok: false });
+    },
+    AbortSignal,
+    setInterval() {},
+  });
+  expect(requested).toEqual([expected]);
+});
 
 function reportFor(suites) {
   const tests = suites.flatMap((suite) => suite.assertionResults);
