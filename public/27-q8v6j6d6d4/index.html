@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/bootstrap/dist/css/bootstrap.css" />
+    <link rel="stylesheet" href="/css/challenge-theme.css" />
+    <link rel="stylesheet" href="./board.css" />
+    <title>27 - The Shape of Absence</title>
+  </head>
+  <body class="challenge-page">
+    <main class="page-shell container py-5">
+      <div class="row justify-content-center">
+        <div class="col-12 col-xl-11">
+          <section class="card puzzle-card shadow-sm">
+            <div class="card-body p-3 p-md-4 p-xl-5 puzzle-copy">
+              <h1 class="display-6 fw-bold mb-4">
+                <span lang="en">27 - The Shape of Absence</span>
+                <span class="text-nowrap">（缺席的形状）</span>
+              </h1>
+              <div class="transfer-desk">
+                <div>
+                  <p class="text-secondary mb-2">
+                    你刚收好远程馆藏处签发的回执，柜台下的打印机又响了。
+                  </p>
+                  <p class="text-secondary mb-2">
+                    这次吐出来的是一张《馆藏移交存根》。纸上印着六张空白的方格表，底下有一行小字：“每表填一位数字，六表填齐后一并提交。”
+                  </p>
+                  <p class="text-secondary mb-3">
+                    你把纸翻了过来。背面竟早已有人用铅笔写下了几行字。
+                  </p>
+                  <blockquote
+                    lang="en"
+                    class="border-start border-primary border-3 ps-3 mb-0"
+                  >
+                    <p class="mb-2">
+                      Not everything that moves survives.<br />
+                      Not everything that disappears leaves no trace.
+                    </p>
+                    <p class="fw-semibold">Find what remains.</p>
+                  </blockquote>
+                </div>
+                <section class="notebook mx-auto" aria-labelledby="board-title">
+                  <h2 id="board-title" class="h5 fw-semibold mb-3">
+                    馆藏移交存根
+                  </h2>
+                  <div class="matrix-picker">
+                    <span id="matrix-label">选矩阵</span>
+                    <div
+                      id="matrices"
+                      class="d-flex gap-1"
+                      role="group"
+                      aria-labelledby="matrix-label"
+                    ></div>
+                    <span id="digit-label">填答案</span>
+                    <div
+                      id="digits"
+                      class="d-flex gap-1"
+                      role="group"
+                      aria-labelledby="digit-label"
+                    ></div>
+                    <form id="submission">
+                      <button
+                        class="btn btn-primary px-2"
+                        type="submit"
+                        disabled
+                      >
+                        提交
+                      </button>
+                    </form>
+                  </div>
+                  <p id="result" class="mb-0" role="status"></p>
+                  <div class="d-flex align-items-center gap-2 my-3">
+                    <div
+                      id="palette"
+                      class="d-flex gap-2 me-auto"
+                      role="group"
+                      aria-label="画笔颜色"
+                    ></div>
+                    <button
+                      id="undo"
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      title="Ctrl + Z"
+                    >
+                      撤销
+                    </button>
+                    <button
+                      id="clear"
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                    >
+                      清空
+                    </button>
+                  </div>
+                  <div class="paper">
+                    <div id="columns" aria-hidden="true"></div>
+                    <div id="rows" aria-hidden="true"></div>
+                    <div id="grid" role="group" aria-label="坐标格">
+                      <svg viewBox="0 0 360 360" aria-hidden="true"></svg>
+                    </div>
+                  </div>
+                  <div
+                    class="d-flex align-items-center justify-content-between gap-2 mt-3 bg-body-tertiary rounded-3 p-2"
+                  >
+                    <code class="ps-1 text-dark"
+                      >GET <span id="path"></span
+                    ></code>
+                    <button id="send" class="btn btn-primary" type="button">
+                      请求
+                    </button>
+                  </div>
+                  <small
+                    id="notice"
+                    class="text-secondary"
+                    role="status"
+                  ></small>
+                </section>
+                <div>
+                  <h2 class="h5 fw-semibold mb-2">查询记录</h2>
+                  <p class="mb-1">选中一个格子，点击「请求」查询该处的记录。</p>
+                  <code>GET /api/27/{matrix}/{x}/{y}</code>
+                  <p class="small text-secondary mt-2 mb-3">
+                    共 6 个矩阵，每个 9 × 9。matrix 为矩阵编号（1–6）。从左上角
+                    (1, 1) 起，x 向右、y 向下，均为 1–9。
+                  </p>
+                </div>
+              </div>
+              <details class="list-surface small">
+                <summary class="fw-semibold">如何标记方格表？</summary>
+                <ul class="ps-3 mt-2 mb-0">
+                  <li>
+                    选好颜色，右键标记格子，拖动鼠标画箭头。用同色再标一次或沿原方向再画一次即可取消。
+                  </li>
+                  <li>
+                    灰点表示你主动查询过的位置。清空画板会保留已填的数字。
+                  </li>
+                  <li>
+                    选中格子后，方向键移动，空格键标色，Enter 发起请求。按 Ctrl
+                    + Z 撤销绘图或清空操作。
+                  </li>
+                </ul>
+              </details>
+              <div class="hint-panel mt-2">
+                <details>
+                  <summary>Hint</summary>
+                  <p>
+                    终端上没有显示查询结果。按 F12 打开浏览器开发者工具，切到
+                    Network（网络）面板，再试着查一次。
+                  </p>
+                </details>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <script src="/js/27.board.js"></script>
+  </body>
+</html>

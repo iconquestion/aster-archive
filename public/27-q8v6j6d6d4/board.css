@@ -1,0 +1,113 @@
+.transfer-desk {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 992px) {
+  .transfer-desk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: 2.5rem;
+  }
+  .notebook {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+.notebook {
+  width: 100%;
+  max-width: 27rem;
+}
+.matrix-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}
+#matrices button,
+#digits input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+}
+#digit-label {
+  grid-column: 1;
+}
+#submission button:disabled {
+  background-color: #6c757d;
+  border-color: #6c757d;
+}
+#palette button {
+  background: var(--ink);
+  border: 3px solid white;
+  border-radius: 50%;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+#palette button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+.paper {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  grid-template-rows: 1.4rem auto;
+  color: #65758b;
+  font: 0.8rem monospace;
+  user-select: none;
+}
+#columns,
+#rows {
+  display: grid;
+  place-items: center;
+}
+#columns {
+  grid-column: 2;
+  grid-template-columns: repeat(9, 1fr);
+}
+#rows {
+  grid-template-rows: repeat(9, 1fr);
+}
+#grid {
+  position: relative;
+  display: grid;
+  grid-template: repeat(9, 1fr) / repeat(9, 1fr);
+  aspect-ratio: 1;
+  touch-action: none;
+  outline: 1px solid #bccada;
+}
+#grid button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  box-shadow: 0 0 0 0.5px #c8d4e3;
+  background: color-mix(in srgb, var(--mark, white) 28%, white);
+}
+#grid button:hover {
+  filter: brightness(0.96);
+}
+#grid button[aria-pressed='true'] {
+  outline: 2px solid #0d6efd;
+  outline-offset: -2px;
+}
+#grid .visited::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: 10%;
+  width: 5px;
+  height: 5px;
+  background: #68798d;
+  border-radius: 50%;
+}
+#grid svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+#notice {
+  display: block;
+  min-height: 1.5rem;
+}

@@ -81,6 +81,7 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use('/api/23', require('./levels/23'));
   app.use('/api/25', require('./levels/25'));
   app.use('/api/26', require('./levels/26'));
+  app.use('/api/27', require('./levels/27'));
 
   app.use((err, _req, res, next) => {
     if (res.headersSent) return next(err);
