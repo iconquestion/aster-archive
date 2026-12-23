@@ -8,10 +8,10 @@
     <link rel="shortcut icon" href="/favicon.ico" />
 
     <!-- 基础 SEO -->
-    <title>Aster Archive - Web解谜小游戏</title>
+    <title>Aster Archive - Web 解谜小游戏</title>
     <meta
       name="description"
-      content="《Aster Archive》是一款以探索与解谜为核心的微型Web闯关游戏，在神秘档案馆中寻找线索，找到通往下一关的入口，揭开被遗忘的真相。"
+      content="《Aster Archive》是一款以探索与解谜为核心的 Web 闯关游戏，在神秘档案馆中寻找线索，找到通往下一关的入口，揭开被遗忘的真相。"
     />
     <meta
       name="keywords"
@@ -39,7 +39,7 @@
     <meta name="twitter:title" content="Aster Archive" />
     <meta
       name="twitter:description"
-      content="一款探索与解谜驱动的微型Web闯关游戏。"
+      content="一款探索与解谜驱动的 Web 闯关游戏。"
     />
 
     <!-- 规范 URL -->
@@ -59,214 +59,83 @@
           "name": "iconquestion"
         },
         "genre": ["Puzzle", "Exploration"],
-        "description": "一款以探索与解谜为核心的微型Web闯关游戏，在神秘档案馆中寻找线索。",
+        "description": "一款以探索与解谜为核心的 Web 闯关游戏，在神秘档案馆中寻找线索。",
         "url": "https://www.iconquestion.com/"
       }
     </script>
-    <style>
-      body {
-        min-height: 100vh;
-        background:
-          radial-gradient(
-            circle at top,
-            rgba(13, 110, 253, 0.12),
-            transparent 35%
-          ),
-          linear-gradient(180deg, #f8f9fa 0%, #eef2f7 100%);
-      }
-
-      .hero-card {
-        border: 0;
-        border-radius: 1.5rem;
-        background: rgba(255, 255, 255, 0.94);
-      }
-
-      .archive-badge {
-        letter-spacing: 0.08em;
-      }
-
-      .hero-title {
-        line-height: 1.1;
-      }
-
-      .hero-text {
-        color: #495057;
-        line-height: 1.9;
-      }
-
-      .story-block p:last-child {
-        margin-bottom: 0;
-      }
-
-      .start-btn {
-        padding: 0.85rem 1.5rem;
-        font-weight: 600;
-      }
-
-      .author-card {
-        border-radius: 1rem;
-      }
-
-      .progress-block {
-        border-radius: 1rem;
-        background: linear-gradient(
-          135deg,
-          rgba(13, 110, 253, 0.08),
-          rgba(13, 202, 240, 0.1)
-        );
-        border: 1px solid rgba(13, 110, 253, 0.12);
-      }
-
-      .progress-kicker {
-        letter-spacing: 0.08em;
-      }
-
-      .progress-level {
-        line-height: 1;
-      }
-    </style>
+    <link rel="stylesheet" href="/css/archive.css" />
   </head>
-
   <body>
-    <main class="container py-5">
-      <div class="row justify-content-center">
-        <div class="col-12 col-lg-10 col-xl-9">
-          <section class="card hero-card shadow-lg">
-            <div class="card-body p-4 p-md-5">
-              <div class="text-center mb-5">
-                <span class="badge text-bg-dark archive-badge px-3 py-2 mb-3">
-                  MICRO PUZZLE GAME
-                </span>
-                <h1 class="display-4 fw-bold hero-title mb-3">
-                  Welcome to Aster Archive
-                </h1>
-                <p class="lead text-secondary mb-0">
-                  探索尘封馆藏，追寻被封存的记录，在沉默中靠近真相。
-                </p>
-                <p class="lead text-secondary mb-0">
-                  一款Web解谜游戏，类似于WebCTF，通过你的前后端Web知识来找出隐藏在数据流中的线索！
-                </p>
-              </div>
-
-              <div class="row g-4 align-items-stretch">
-                <div class="col-md-7">
-                  <div class="story-block h-100 p-4 bg-light rounded-4 border">
-                    <p class="hero-text mb-4">
-                      《Aster Archive》是一款以探索与解谜为核心的微型闯关游戏。
-                      你将踏入一座早已被遗弃的神秘馆藏，在尘封的空间中寻找前行的路径。
-                    </p>
-                    <p class="hero-text mb-4">
-                      在这座逐渐苏醒的档案馆中，你将穿行于层层封闭的区域，
-                      触碰散落各处的线索，开启通往更深处的门扉。
-                      那些被遗忘的记录、未曾公开的片段，正等待被重新发现。
-                    </p>
-                    <p class="hero-text mb-4">
-                      可以沿着隐约留下的指引不断深入，也可以停下脚步，
-                      在细微之处捕捉异样的痕迹，让直觉带你接近真相。
-                    </p>
-                    <p class="fs-5 fw-semibold text-dark mb-2">但请牢记——</p>
-                    <p class="hero-text fst-italic">
-                      当你凝视深渊时，深渊也在凝视你。
-                    </p>
-                  </div>
-                </div>
-
-                <div class="col-md-5">
-                  <div class="h-100 p-4 bg-white rounded-4 border shadow-sm">
-                    <div>
-                      <h2 class="h4 fw-bold mb-3">Begin Your Journey</h2>
-                      <p class="text-secondary mb-4">
-                        沿着档案馆留下的微弱指引前进，开启第一段探索。
-                      </p>
-
-                      <div class="d-grid gap-3">
-                        <a
-                          href="/00-letsstart"
-                          class="btn btn-primary btn-lg start-btn"
-                        >
-                          Enter the Archive
-                        </a>
-                        <a
-                          href="/updates"
-                          class="btn btn-outline-secondary btn-lg start-btn"
-                        >
-                          View Development Log
-                        </a>
-                      </div>
-
-                      <p
-                        class="d-flex flex-wrap gap-2 small text-secondary mt-3 mb-0"
-                      >
-                        <span class="fw-semibold">Last Build</span>
-                        <a
-                          class="link-offset-2"
-                          href="/updates/#release-2026-11-27"
-                        >
-                          <time datetime="2026-11-27T00:03:11+08:00"
-                            >2026-11-27 00:03 (UTC+8)</time
-                          >
-                        </a>
-                      </p>
-
-                      <div class="progress-block mt-4 p-3 p-xl-4">
-                        <div
-                          class="small text-uppercase text-primary fw-semibold progress-kicker mb-2"
-                        >
-                          Progress Update
-                        </div>
-                        <div class="d-flex align-items-end gap-2 mb-2">
-                          <span
-                            class="display-6 fw-bold text-dark progress-level"
-                            >24</span
-                          >
-                          <span class="text-secondary fw-semibold pb-1"
-                            >关已开放</span
-                          >
-                        </div>
-                        <p class="text-secondary small mb-0">
-                          当前首页入口已开放至第 24 关，后续章节会继续补充。
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-4 mt-md-5">
-                <div
-                  class="card author-card border-0 bg-dark text-white shadow-sm"
+    <main class="container archive-shell">
+      <div class="paper">
+        <header class="hero">
+          <div class="eyebrow">Web Puzzle Game</div>
+          <h1>Aster Archive</h1>
+          <p class="tagline">一座沉寂已久的档案馆，一段尚未结束的探索。</p>
+          <p class="description">
+            一款以 Web 技术为基础的解谜闯关游戏。<br />观察网页、资源与网络请求，寻找通往下一关的线索。
+          </p>
+          <nav class="d-flex flex-wrap gap-2" aria-label="游戏入口">
+            <a class="btn btn-primary" href="/00-letsstart/"
+              >Enter the Archive <span aria-hidden="true">→</span></a
+            >
+            <a class="btn btn-outline-primary" href="/updates/"
+              >Development Log</a
+            >
+          </nav>
+          <p class="small mb-0 mt-3">建议使用桌面浏览器，准备好开发者工具。</p>
+        </header>
+        <div class="inside row g-4 align-items-center">
+          <section class="col-lg-7 story">
+            <h2>一切始于一次偶然的发现。</h2>
+            <p>
+              在一次野外徒步旅行中，你发现了一座隐匿于群山之间的古老建筑群。
+            </p>
+            <p>
+              铁栅栏早已锈迹斑斑，藤蔓沿着石墙攀上了窗台。这里似乎已经很久没有人来过了。
+            </p>
+            <p>
+              然而，档案仍在归类，信件仍在投递。那些本应停止运转的设备，依旧履行着它们的职责。
+            </p>
+            <p class="mb-0">那么，究竟是谁在维持着这一切？</p>
+          </section>
+          <aside class="col-lg-5" aria-label="项目进度">
+            <div class="progress-panel">
+              <!-- generated:progress -->
+              <h2 class="eyebrow">Progress</h2>
+              <p class="level"><strong>27</strong> 关已开放</p>
+              <p class="small">主线持续更新中</p>
+              <a class="latest" href="/updates/#release-2026-12-15">
+                <span class="date"
+                  >Last Update ·
+                  <time datetime="2026-12-15">2026-12-15</time></span
                 >
-                  <div
-                    class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3"
-                  >
-                    <div>
-                      <p class="mb-1 fw-semibold">Author: iconquestion</p>
-                      <p class="mb-0 text-white-50">
-                        Follow the archive keeper or get in touch.
-                      </p>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                      <a
-                        href="https://github.com/iconquestion/aster-archive"
-                        target="_blank"
-                        class="btn btn-outline-light btn-sm"
-                      >
-                        Github
-                      </a>
-                      <a
-                        href="mailto:mojavenight@qq.com"
-                        class="btn btn-light btn-sm"
-                      >
-                        Mail
-                      </a>
-                    </div>
-                  </div>
-                </div>
+                <span>第 27 关 · The Shape of Absence →</span>
+              </a>
+              <!-- /generated:progress -->
+              <div class="mt-3 pt-3 border-top">
+                <a class="status-link" href="/status/"
+                  >System Status <span aria-hidden="true">↗︎</span></a
+                >
+                <!-- deployment-time -->
               </div>
             </div>
-          </section>
+          </aside>
         </div>
       </div>
+      <footer class="d-flex flex-wrap justify-content-between gap-3">
+        <span>Archive keeper &nbsp;·&nbsp; <strong>iconquestion</strong></span>
+        <nav class="d-flex gap-3 flex-wrap" aria-label="项目与联系">
+          <a href="https://github.com/iconquestion/aster-archive">GitHub</a>
+          <a href="https://github.com/iconquestion/aster-archive/discussions"
+            >Discussions</a
+          >
+          <a href="https://github.com/iconquestion/aster-archive/issues"
+            >Issues</a
+          >
+          <a href="mailto:mojavenight@qq.com">Mail</a>
+        </nav>
+      </footer>
     </main>
     <script src="/js/analytics.js"></script>
   </body>

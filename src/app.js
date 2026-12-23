@@ -9,6 +9,7 @@ const cookieParser = require('cookie-parser');
 const { STATUS_CODES } = require('node:http');
 const path = require('path');
 const serveIndex = require('serve-index');
+const { deployedHome } = require('./deployedHome');
 const { requireExistingPath } = require('./config');
 const { createLevel12Router } = require('./levels/12');
 const { createLevel15 } = require('./levels/15');
@@ -38,6 +39,11 @@ function createApp({ appOrigin, logger, wordle }) {
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
   app.use(cookieParser());
+
+  const home = deployedHome();
+  if (home) {
+    app.get(['/', '/index.html'], (_req, res) => res.send(home));
+  }
 
   app.use(express.static(path.join(__dirname, '../public')));
 

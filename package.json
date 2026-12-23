@@ -15,8 +15,9 @@
     "start": "node src/index.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "build:site": "node scripts/build-site.js",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check . && node scripts/build-site.js --check"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
