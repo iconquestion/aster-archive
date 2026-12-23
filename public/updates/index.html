@@ -13,181 +13,210 @@
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="/bootstrap/dist/css/bootstrap.css" />
 
-    <style>
-      body {
-        min-height: 100vh;
-        background:
-          radial-gradient(
-            circle at top,
-            rgba(13, 110, 253, 0.16),
-            transparent 30%
-          ),
-          linear-gradient(180deg, #f4f7fb 0%, #e9eef5 100%);
-        color: #1f2937;
-      }
-
-      .page-shell {
-        max-width: 1080px;
-      }
-
-      .hero-panel,
-      .timeline-card,
-      .summary-card {
-        border: 0;
-        border-radius: 1.5rem;
-        background: rgba(255, 255, 255, 0.94);
-        box-shadow: 0 1rem 2.5rem rgba(15, 23, 42, 0.08);
-      }
-
-      .hero-kicker,
-      .date-kicker {
-        letter-spacing: 0.1em;
-      }
-
-      .hero-text,
-      .summary-text,
-      .timeline-list li {
-        color: #4b5563;
-        line-height: 1.85;
-      }
-
-      .timeline-card {
-        position: relative;
-        overflow: hidden;
-      }
-
-      .timeline-card::before {
-        content: '';
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 6px;
-        background: linear-gradient(180deg, #0d6efd, #5bc0de);
-      }
-
-      .timeline-list {
-        padding-left: 1.25rem;
-        margin-bottom: 0;
-      }
-
-      .timeline-list li + li {
-        margin-top: 0.65rem;
-      }
-
-      .metric-chip {
-        border-radius: 999px;
-        background: rgba(13, 110, 253, 0.08);
-        color: #0d6efd;
-        font-weight: 600;
-      }
-    </style>
+    <link rel="stylesheet" href="/css/archive.css" />
   </head>
-
   <body>
-    <main class="container page-shell py-5">
-      <section class="hero-panel p-4 p-md-5 mb-4">
-        <div class="d-flex flex-column flex-lg-row gap-4 align-items-lg-end">
-          <div class="flex-grow-1">
-            <div
-              class="small text-uppercase text-primary fw-semibold hero-kicker mb-3"
-            >
-              Development Log
+    <main class="container archive-shell">
+      <header class="paper hero log-header">
+        <div class="eyebrow">Development Log</div>
+        <h1>开发记录</h1>
+        <p>记录 Aster Archive 的关卡更新、故事与站点改动。</p>
+        <nav class="d-flex gap-3" aria-label="站点导航">
+          <a href="/">← 返回首页</a>
+          <a href="https://github.com/iconquestion/aster-archive">查看仓库 ↗︎</a>
+        </nav>
+      </header>
+      <div class="row g-4 mt-0">
+        <section class="col-lg-8" aria-label="更新历史">
+          <!-- generated:timeline -->
+          <article class="paper entry" id="release-2026-12-15">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-12-15">2026-12-15</time></span
+              >
+              <span class="tag tag-level">New Level</span>
             </div>
-            <h1 class="display-5 fw-bold mb-3">Aster Archive 开发记录</h1>
-            <p class="lead hero-text mb-0">
-              按日期记录关卡、世界观和站点实现的主要变化。
+            <h2>第 27 关 · The Shape of Absence</h2>
+            <p class="intro">
+              你刚收好远程馆藏处的回执，柜台下的打印机又响了。
             </p>
-          </div>
+            <ul>
+              <li>
+                新增第 27 关「缺席的形状」。移交存根上印着六张空白方格表。
+              </li>
+              <li>
+                可以在表上用不同颜色做标记、画箭头，也可以撤销或清空笔迹。
+              </li>
+              <li>草稿和已填的数字会保存在当前浏览器中，方便下次继续。</li>
+            </ul>
+          </article>
+          <article class="paper entry" id="release-2026-12-05">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-12-05">2026-12-05</time></span
+              >
+              <span class="tag tag-infrastructure">Infrastructure</span>
+            </div>
+            <h2>Aster Archive Status</h2>
 
-          <div class="d-flex flex-wrap gap-2">
-            <a href="/" class="btn btn-primary">返回首页</a>
-            <a
-              href="https://github.com/iconquestion/aster-archive"
-              target="_blank"
-              rel="noreferrer"
-              class="btn btn-outline-secondary"
-            >
-              查看仓库
-            </a>
-          </div>
-        </div>
+            <ul>
+              <li>
+                新增独立的运行状态页，定期检查主站连通性并运行自动化测试。
+              </li>
+              <li>
+                可查看各关卡的检测结果和最近 30
+                天的采样记录。尚无对应测试的关卡显示为 Unknown。
+              </li>
+            </ul>
+            <a href="/status/" class="d-inline-block mt-3">查看运行状态 ↗︎</a>
+          </article>
+          <article class="paper entry" id="release-2026-12-01-to-2026-12-02">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-12-01">2026-12-01</time> –
+                <time datetime="2026-12-02">2026-12-02</time></span
+              >
+              <span class="tag tag-rework">Rework</span>
+            </div>
+            <h2>安保值班室与远程馆藏</h2>
+            <p class="intro">走廊尽头的检索终端还亮着。</p>
+            <ul>
+              <li>重制第 23 关「Security Office」，调整安保档案的查阅流程。</li>
+              <li>重制第 25 关「Redacted」，加入新的档案检索与脱敏机制。</li>
+              <li>
+                第 26 关「Archive
+                Transfer」用远程档案移交任务替换了旧版水管棋盘。
+              </li>
+              <li>补充关卡之间的剧情、操作反馈和自动化测试。</li>
+            </ul>
+          </article>
+          <article class="paper entry" id="release-2026-12-01">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-12-01">2026-12-01</time></span
+              >
+              <span class="tag tag-rework">Rework</span
+              ><span class="tag tag-improvement">Improvement</span>
+            </div>
+            <h2>诗册、密码锁与序曲</h2>
 
-        <div class="d-flex flex-wrap gap-2 mt-4">
-          <span class="metric-chip px-3 py-2"
-            >记录范围 2026-03-24 至 2026-11-27</span
-          >
-        </div>
-      </section>
+            <ul>
+              <li>
+                重制第 19 关的诗册与字体，以及第 20 关的密码锁和回合规则。
+              </li>
+              <li>第 21 关的演出安排现在可以直接从主站查阅。</li>
+              <li>
+                补充第 20 至 22 关之间的剧情，调整第 12、14、22 关的交互与提示。
+              </li>
+            </ul>
+          </article>
+          <article class="paper entry" id="release-2026-11-29">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-11-29">2026-11-29</time></span
+              >
+              <span class="tag tag-infrastructure">Infrastructure</span>
+            </div>
+            <h2>自动化构建与发布</h2>
 
-      <section class="row g-4">
-        <div class="col-12 col-xl-8">
-          <div id="release-2026-11-27" class="timeline-card p-4 p-md-5 mb-4">
-            <time
-              datetime="2026-11-27"
-              class="d-block small text-primary fw-semibold date-kicker mb-2"
-              >2026-11-27</time
-            >
-            <h2 class="h3 fw-bold mb-3">新版入馆须知上线</h2>
-            <ul class="timeline-list">
+            <ul>
+              <li>在合并前检查代码并运行测试。</li>
+              <li>接入自动化构建、发布包完整性校验与生产环境部署。</li>
+            </ul>
+          </article>
+          <article class="paper entry" id="release-2026-11-28-to-2026-11-29">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-11-28">2026-11-28</time> –
+                <time datetime="2026-11-29">2026-11-29</time></span
+              >
+              <span class="tag tag-rework">Rework</span
+              ><span class="tag tag-fix">Fix</span>
+            </div>
+            <h2>迷宫、时间与旧乐谱</h2>
+
+            <ul>
+              <li>第 15 关更新为三阶段迷雾迷宫。</li>
+              <li>
+                重制第 16 关「Time Machine」，修复第 17 关的信件内容与响应问题。
+              </li>
+              <li>调整第 18 关的乐谱探索方式。</li>
+            </ul>
+          </article>
+          <article class="paper entry" id="release-2026-11-27">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-11-27">2026-11-27</time></span
+              >
+              <span class="tag tag-improvement">Improvement</span>
+            </div>
+            <h2>新版入馆须知上线</h2>
+
+            <ul>
               <li>第 00 关整理为两条入门规则，读完即可进入第 01 关。</li>
               <li>卡关建议可以按需展开，页尾补上了玩法讨论和问题反馈入口。</li>
             </ul>
-          </div>
+          </article>
+          <article class="paper entry" id="release-2026-11-26">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-11-26">2026-11-26</time></span
+              >
+              <span class="tag tag-improvement">Improvement</span>
+            </div>
+            <h2>前段探索路线更新</h2>
 
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <time
-              datetime="2026-11-26"
-              class="d-block small text-primary fw-semibold date-kicker mb-2"
-              >2026-11-26</time
-            >
-            <h2 class="h3 fw-bold mb-3">前段探索路线更新</h2>
-            <ul class="timeline-list">
+            <ul>
               <li>梳理第 01–09 关的剧情与线索，补齐几处关卡之间的过渡。</li>
               <li>重做第 10 关的照片题，接顺第 11–15 关的探索路线。</li>
               <li>修复第 17、21 关的 HTTPS 证书问题，并复验第 15 关的连接。</li>
             </ul>
-          </div>
+          </article>
+          <article class="paper entry" id="release-2026-08-14">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-08-14">2026-08-14</time></span
+              >
+              <span class="tag tag-improvement">Improvement</span>
+            </div>
+            <h2>文档与反馈入口整理</h2>
 
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <time
-              datetime="2026-08-14"
-              class="d-block small text-primary fw-semibold date-kicker mb-2"
-              >2026-08-14</time
-            >
-            <h2 class="h3 fw-bold mb-3">文档与反馈入口整理</h2>
-            <ul class="timeline-list">
+            <ul>
               <li>精简仓库文档入口，整理 Issue 模板与协作配置。</li>
             </ul>
-          </div>
+          </article>
+          <article class="paper entry" id="release-2026-04-12">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-12">2026-04-12</time></span
+              >
+              <span class="tag tag-level">New Level</span>
+            </div>
+            <h2>新增第 26 关水管棋盘</h2>
 
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <time
-              datetime="2026-04-12"
-              class="d-block small text-primary fw-semibold date-kicker mb-2"
-              >2026-04-12</time
-            >
-            <h2 class="h3 fw-bold mb-3">新增第 26 关水管棋盘</h2>
-            <ul class="timeline-list">
+            <ul>
               <li>加入水管棋盘的关卡实现，并补上棋盘规则的回归测试。</li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-04-11
+          </article>
+          <article class="paper entry" id="release-2026-04-11">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-11">2026-04-11</time></span
+              >
+              <span class="tag tag-improvement">Improvement</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">世界观与关卡叙事集中补写</h2>
-            <ul class="timeline-list">
+            <h2>世界观与关卡叙事集中补写</h2>
+
+            <ul>
               <li>
                 集中更新整体世界观与 01 至 19
                 关中的多段背景叙事，档案馆主线设定继续细化。
               </li>
               <li>
-                补充并重写 `bg-settings.md`
+                补充并重写 bg-settings.md
                 与部分关卡文案，让世界观、组织关系与时间线表达更连贯。
               </li>
-              <li>同步修订 `101-solutions.md`，避免题解与当前叙事版本脱节。</li>
+              <li>同步修订 101-solutions.md，避免题解与当前叙事版本脱节。</li>
               <li>
                 调整第 05、06、07 关后端代码，并更新对应 HTTP
                 测试，保证叙事改动后的行为仍可验证。
@@ -201,73 +230,77 @@
                 关背景设定，继续向中后段关卡扩展统一叙事风格。
               </li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-04-08
+          </article>
+          <article class="paper entry" id="release-2026-04-08">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-08">2026-04-08</time></span
+              >
+              <span class="tag tag-improvement">Improvement</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">背景设定开始独立沉淀</h2>
-            <ul class="timeline-list">
-              <li>新增 `bg-settings.md`，补充项目背景设定文档。</li>
+            <h2>背景设定开始独立沉淀</h2>
+
+            <ul>
+              <li>新增 bg-settings.md，补充项目背景设定文档。</li>
               <li>世界观与叙事设定开始独立沉淀，方便后续页面与关卡联动。</li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-04-07
+          </article>
+          <article class="paper entry" id="release-2026-04-07">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-07">2026-04-07</time></span
+              >
+              <span class="tag tag-level">New Level</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">工程化与第 25 关同步推进</h2>
-            <ul class="timeline-list">
-              <li>服务入口完成拆分，`index.js` 重构为多文件架构。</li>
+            <h2>工程化与第 25 关同步推进</h2>
+
+            <ul>
+              <li>服务入口完成拆分，index.js 重构为多文件架构。</li>
               <li>引入 Jest + Supertest，测试体系完成迁移。</li>
               <li>增加优雅停机与错误处理，服务稳定性提升。</li>
               <li>接入 GitHub Actions，补齐 CI 流程与环境生成细节。</li>
               <li>新增日志轮转能力，完善运行期日志方案。</li>
-              <li>升级并固定 Node 版本建议，补充 `.nvmrc`。</li>
+              <li>升级并固定 Node 版本建议，补充 .nvmrc。</li>
               <li>引入 ESLint 与 Prettier，统一代码规范。</li>
               <li>Beta 上线第 25 关，并补充对应测试。</li>
               <li>清理旧测试资产，减少历史包袱。</li>
               <li>
-                多个关卡接入 Bootstrap 风格统一，并新增 `design.md` 设计说明。
+                多个关卡接入 Bootstrap 风格统一，并新增 design.md 设计说明。
               </li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-04-06
+          </article>
+          <article class="paper entry" id="release-2026-04-06">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-06">2026-04-06</time></span
+              >
+              <span class="tag tag-level">New Level</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">内容、文档与部署基础集中补强</h2>
-            <ul class="timeline-list">
+            <h2>内容、文档与部署基础集中补强</h2>
+
+            <ul>
               <li>第 23 关继续强化，移除明文痕迹并提升混淆强度。</li>
               <li>首页新增施工进度展示，项目状态对外可见。</li>
               <li>更新自我介绍与建设文档，项目定位更清晰。</li>
               <li>README、Construction、Solutions 等文档集中重写。</li>
               <li>补齐 Issue 模板、PR 模板、贡献指南、行为准则与安全策略。</li>
               <li>调整内容授权与许可证说明，文档边界更明确。</li>
-              <li>引入 `dotenv` 与示例环境配置，部署方式更规范。</li>
+              <li>引入 dotenv 与示例环境配置，部署方式更规范。</li>
               <li>补强测试覆盖，并修复部分关卡与入口逻辑。</li>
               <li>新增第 24 关，首页同步更新入口。</li>
               <li>修正资源相对路径与加载方式，降低环境耦合。</li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5 mb-4">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-04-05
+          </article>
+          <article class="paper entry" id="release-2026-04-05">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-04-05">2026-04-05</time></span
+              >
+              <span class="tag tag-level">New Level</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">仓库公开发布并进入连续更新</h2>
-            <ul class="timeline-list">
+            <h2>仓库公开发布并进入连续更新</h2>
+
+            <ul>
               <li>仓库首次发布到 GitHub，项目进入公开迭代阶段。</li>
               <li>合并远端历史与更新分支，整理主线提交。</li>
               <li>补齐第 19 至 21 关题解内容。</li>
@@ -275,69 +308,98 @@
               <li>新增第 23 关及题解，并加入配套前端资源。</li>
               <li>调整多个前端关卡叙事文本，统一故事表达。</li>
             </ul>
-          </div>
-
-          <div class="timeline-card p-4 p-md-5">
-            <div
-              class="small text-uppercase text-primary fw-semibold date-kicker mb-2"
-            >
-              2026-03-24
+          </article>
+          <article class="paper entry" id="release-2026-03-24">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span class="date"
+                ><time datetime="2026-03-24">2026-03-24</time></span
+              >
+              <span class="tag tag-infrastructure">Infrastructure</span>
             </div>
-            <h2 class="h3 fw-bold mb-3">项目初始化完成</h2>
-            <ul class="timeline-list">
+            <h2>项目初始化完成</h2>
+
+            <ul>
               <li>项目初始化完成。</li>
-              <li>首次提交 `README` 与许可证，建立仓库基础结构。</li>
+              <li>首次提交 README 与许可证，建立仓库基础结构。</li>
             </ul>
-          </div>
-        </div>
-
-        <div class="col-12 col-xl-4">
-          <div class="summary-card p-4 p-md-4 mb-4">
-            <div class="small text-uppercase text-secondary fw-semibold mb-2">
-              一句话概览
-            </div>
-            <p class="summary-text mb-0">
-              项目于 3 月启动，4 月扩展了关卡、世界观和测试。11
-              月重新梳理前段探索路线，并更新了第一次入馆的说明。
-            </p>
-          </div>
-
-          <div class="summary-card p-4 p-md-4 mb-4">
-            <div class="small text-uppercase text-secondary fw-semibold mb-3">
-              里程碑
-            </div>
-            <ul class="timeline-list">
-              <li>`2026-03-24` 项目立项并完成首次提交。</li>
-              <li>`2026-04-05` 仓库公开发布，关卡内容开始快速扩展。</li>
-              <li>`2026-04-06` 文档体系、测试覆盖与第 24 关同步推进。</li>
-              <li>`2026-04-07` 后端架构、工程化能力与第 25 关集中升级。</li>
+          </article>
+          <!-- /generated:timeline -->
+        </section>
+        <aside class="col-lg-4">
+          <!-- generated:overview -->
+          <section class="paper p-4 mb-4">
+            <h2>项目概览</h2>
+            <dl class="overview">
+              <dt>开放关卡</dt>
+              <dd>27 关</dd>
+              <dt>开发状态</dt>
+              <dd>主线持续更新中</dd>
+              <dt>项目启动</dt>
+              <dd><time datetime="2026-03-24">2026-03-24</time></dd>
+              <dt>最近更新</dt>
+              <dd><time datetime="2026-12-15">2026-12-15</time></dd>
+            </dl>
+          </section>
+          <section class="paper p-4 mb-4">
+            <h2>里程碑</h2>
+            <ol class="milestones">
               <li>
-                `2026-04-08` 背景设定文档落地，并补上提交前自动格式化流程。
+                <a href="#release-2026-12-15"
+                  ><time datetime="2026-12-15">2026-12-15</time
+                  ><span>主线开放至第 27 关</span></a
+                >
               </li>
               <li>
-                `2026-04-11` 整体世界观与 01-19
-                关背景叙事成批更新，并同步修订题解与测试。
+                <a href="#release-2026-12-05"
+                  ><time datetime="2026-12-05">2026-12-05</time
+                  ><span>运行状态页上线</span></a
+                >
               </li>
               <li>
-                <a href="#release-2026-11-27">2026-11-27</a>
-                新版入馆须知上线。
+                <a href="#release-2026-11-29"
+                  ><time datetime="2026-11-29">2026-11-29</time
+                  ><span>接入自动化发布</span></a
+                >
               </li>
-            </ul>
-          </div>
-
-          <div class="summary-card p-4 p-md-4">
-            <div class="small text-uppercase text-secondary fw-semibold mb-2">
-              页面说明
-            </div>
-            <p class="summary-text mb-3">
-              记录根据 Git 提交和上线情况整理，随项目进展不定期补充。
-            </p>
-            <a href="/" class="btn btn-outline-primary w-100">回到入口页</a>
-          </div>
-        </div>
-      </section>
+              <li>
+                <a href="#release-2026-11-26"
+                  ><time datetime="2026-11-26">2026-11-26</time
+                  ><span>主线关卡集中重制</span></a
+                >
+              </li>
+              <li>
+                <a href="#release-2026-04-12"
+                  ><time datetime="2026-04-12">2026-04-12</time
+                  ><span>首版第 26 关完成</span></a
+                >
+              </li>
+              <li>
+                <a href="#release-2026-04-05"
+                  ><time datetime="2026-04-05">2026-04-05</time
+                  ><span>项目开源</span></a
+                >
+              </li>
+              <li>
+                <a href="#release-2026-03-24"
+                  ><time datetime="2026-03-24">2026-03-24</time
+                  ><span>项目启动</span></a
+                >
+              </li>
+            </ol>
+          </section>
+          <!-- /generated:overview -->
+          <nav aria-label="快捷入口" class="paper p-4 quick">
+            <h2>快捷入口</h2>
+            <a href="/">返回档案馆</a>
+            <a href="/status/">运行状态</a>
+            <a href="https://github.com/iconquestion/aster-archive">GitHub</a>
+            <a href="https://github.com/iconquestion/aster-archive/issues"
+              >问题反馈</a
+            >
+          </nav>
+        </aside>
+      </div>
     </main>
-
     <script src="/js/analytics.js"></script>
   </body>
 </html>
