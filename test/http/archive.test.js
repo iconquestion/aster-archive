@@ -13,8 +13,8 @@ test('the home page links to the latest entry and all milestone targets exist', 
   expect(anchors.length).toBeGreaterThan(0);
   expect(new Set(anchors).size).toBe(anchors.length);
   expect(home).toContain(`href="/updates/#${anchors[0]}"`);
-  expect(home).toContain('href="/status/"');
-  expect(log).toContain('href="/status/"');
+  expect(home).not.toContain('href="/status/"');
+  expect(log).not.toContain('href="/status/"');
   for (const [, target] of log.matchAll(/href="#([^"]+)"/g)) {
     expect(anchors).toContain(target);
   }

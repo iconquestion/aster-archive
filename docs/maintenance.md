@@ -33,7 +33,7 @@
 
 部署变更后，用玩家实际访问的入口复测下表。反向代理需要转发 WebSocket 升级并保留相关响应信息。代理无法转发对应协议时，需要提供可直连的服务入口。
 
-生产 Nginx 的 `www.iconquestion.com` 站点在 `443` 启用 `http2 on`，在 `/api/21` 的精确匹配规则中使用 `early_hints $http2`，通过 HTTP/1.1 将请求转给 `127.0.0.1:8080`。序曲文本沿用主站的默认代理规则。
+生产 Nginx 的 `www.iconquestion.com` 站点在 `443` 启用 HTTP/2 和 HTTP/3，在 `/api/21` 的精确匹配规则中使用 `early_hints $http2$http3`，通过 HTTP/1.1 将请求转给 `127.0.0.1:8080`。序曲文本沿用主站的默认代理规则。
 
 第 26 关页面从 `443` 请求直接监听的 HTTPS `8443`。如果入口前增加代理，不得为 `/api/26` 补充 `Access-Control-Allow-Headers` 或 `Access-Control-Expose-Headers`，也不得拦截其 `OPTIONS` 或改写响应头；部署后按下表检查实际入口。浏览器使用本地自签名证书时，须先信任该证书，或访问 `https://localhost:8443/` 并在浏览器中允许该证书。
 
@@ -56,67 +56,21 @@
 
 ## 发布产物
 
-每次 `main` 推送通过检查后，工作流将当前提交与上一次成功的 `main` 推送运行比较。比较范围包括打包脚本归档的 `src/`、`public/`、`test/`、`status/`、Jest 配置、包清单、锁文件、许可证，以及影响归档、打包或部署的 `.gitattributes`、CI 工作流、打包脚本和服务器发布脚本。范围内无差异时跳过打包和部署。若此前有尚未发布的改动，或无法取得比较基准，本次仍会发布已经验证的提交。调整归档范围时须同步更新工作流的比较范围。 [CI 工作流](../.github/workflows/ci.yml) · [打包脚本](../scripts/package-release.sh)
+`npm run build` 生成 `dist/`，包含 `server.cjs`、`public/`、`assets/`、`REVISION`、许可证和第三方声明。生产环境只运行主站。证书、配置、日志及独立状态页均不进入发布包。
 
-打包任务在 Ubuntu 上为本次通过 `ci-gate` 的提交归档应用、静态资源、测试代码和全部依赖（包括 Jest）。下载的产物包含 `aster-archive-<完整 SHA>.tar.gz` 和对应的 `.sha256` 文件。在同一目录运行 `sha256sum -c *.tar.gz.sha256` 可校验压缩包，包内 `REVISION` 记录完整提交 SHA。服务器配置、证书、日志和会话数据由运行环境提供。
+[CI](../.github/workflows/ci.yml) 在同一台 Runner 上测试源码、[构建](../scripts/build-release.js)并在仓库外[启动产物](../scripts/test-release.sh)。推送到 `main` 时，与上次成功推送比较生产文件及发布脚本，有变化或无法比较时[归档](../scripts/package-release.sh)并上传压缩包和 SHA-256。需要重新发布时，可在 `main` 手动运行同一工作流。
 
-同一次运行的 `Deploy production` 任务下载该产物，确认自己的 SHA 仍是 `main` 的分支头，再通过 `production` 环境的专用密钥提交给服务器。服务器用受限 SSH 入口执行管理员安装的发布脚本，将版本保存在 `releases/<SHA>`。脚本把每个版本的 `config/.env` 链接到 `/etc/aster-archive/production.env`，随后切换 `current` 并重启 `aster-archive.service`。健康或协议检查失败时切回上一版本，Actions 记录失败。 [服务器发布脚本](../scripts/deploy-release.sh)
+### 首次接入
 
-每次上传最多接收 30 秒。服务器每 10 秒报告实际收到的字节数。连续两次按近期速度估算都无法在限时内收完时，可提前停止接收。服务器确认上传在校验及版本切换前终止时，`Retry production deployment` 才会在新 runner 上用同一产物重试一次。两次接收合计最多 60 秒。发布结果以实际切换后的检查及整次工作流结论为准。
+1. 管理员将[发布脚本](../scripts/deploy-release.sh)安装到 `/usr/local/sbin/aster-archive-deploy`，归 root 所有。为 `aster-deploy` 设置独立密钥及 SSH 强制命令，仅允许通过 sudo 无参数执行此入口，禁用交互和转发。脚本更新也由管理员审核安装。
+2. 用 `aster-archive` 用户运行同名单实例 PM2 应用。工作目录为 `/var/www/aster-archive/current`，入口为 `server.cjs`，Node 参数为 `--env-file=/etc/aster-archive/production.env`。配置中使用证书和日志的绝对路径。首次启动后以该用户保存 PM2 进程列表。
+3. 在 GitHub 的 `production` 环境中仅允许 `main`，设置 Required reviewers、专用密钥 `DEPLOY_SSH_KEY` 和主机记录 `DEPLOY_KNOWN_HOSTS`。最后将仓库变量 `ASTER_PM2_READY` 设为 `true`。未启用时只发布构建产物。缺少审批规则时部署任务在 SSH 连接前失败。
 
-启用重试前，先将本版本的 `scripts/deploy-release.sh` 同步到服务器安装的发布入口。新工作流在上传头中声明 30 秒限时，旧发布入口会在接收压缩包前拒绝该请求。新发布入口也能处理原有上传头。 [CI 工作流](../.github/workflows/ci.yml) · [服务器发布脚本](../scripts/deploy-release.sh)
+### 切换与回滚
 
-第 21 关改用序曲文本后，合入触发自动部署前也需同步本版本的发布入口；旧入口无法识别新资源，可能误判并回滚。
+审批后下载本次产物，检查分支头及校验和，通过受限账户上传。仅当接收端在切换前返回 75 时重试一次。接收端校验、解压，原子切换 `current` 后重启应用。重启会断开 WebSocket 并清空内存会话。
 
-## 独立 Status 服务
-
-本地在仓库根目录运行 `node status/index.js`，访问 `http://127.0.0.1:3001/`。服务默认检测 `https://www.iconquestion.com/api/status`；本地验证其他入口可设置 `STATUS_PUBLIC_URL`。Status 直接在当前版本目录运行该版本的 Jest 和完整测试，不复制代码、不在探测时安装依赖。测试使用该版本的配置和证书；每轮的临时文件与测试日志放在独立临时目录，测试结束或超时后清理。测试超时为 2 分钟。
-
-部署时先发布包含 `status/`、测试文件和全部依赖的版本，然后安装以下 systemd 服务；路径和 Node.js 位置沿用本机部署配置。服务使用现有 `aster-archive` 用户，以便读取应用配置和证书。`StateDirectory` 保存单个 `data.json`，不随版本切换删除；服务默认只监听本机，通过主站 HTTPS 的 `/status/` 路径反向代理到 `127.0.0.1:3001`。
-
-```ini
-[Unit]
-Description=Aster Archive Status
-After=network-online.target
-
-[Service]
-User=aster-archive
-StateDirectory=aster-status
-RuntimeDirectory=aster-status
-Environment=PATH=/usr/local/node/bin:/usr/bin:/bin
-Environment=TMPDIR=/run/aster-status
-Environment=STATUS_RELEASE_PATH=/var/www/aster-archive/current
-Environment=STATUS_DATA_FILE=/var/lib/aster-status/data.json
-ExecStart=/usr/local/node/bin/node /var/www/aster-archive/current/status/index.js
-Restart=on-failure
-Nice=10
-IOSchedulingClass=idle
-KillMode=control-group
-
-[Install]
-WantedBy=multi-user.target
-```
-
-例如保存为 `/etc/systemd/system/aster-status.service` 后执行 `systemctl daemon-reload` 和 `systemctl enable --now aster-status`。若主服务通过 systemd 环境变量覆盖 `TLS_KEY_PATH` 或 `TLS_CERT_PATH`，也需在 Status 单元中配置相同的值。只运行一个 Status 实例。
-
-在主站 HTTPS 的 Nginx `server` 中添加以下配置，末尾的 `/` 用于去掉转发前缀：
-
-```nginx
-location = /status {
-    return 301 /status/;
-}
-
-location ^~ /status/ {
-    proxy_pass http://127.0.0.1:3001/;
-    proxy_set_header Host $host;
-}
-```
-
-需要更换监听地址或端口时，可设置 `STATUS_HOST` 和 `STATUS_PORT`。Status 自身的代码更新后重启该服务；它每轮从 `current` 解析测试版本，不需要重启即可检测新版 AA。测试期间若版本发生切换，该轮结果不会使用。
-
-启动立即探测，之后每 5 分钟探测一次，不重叠。只有完整 Jest 套件全部通过、没有未验证的跳过项，且公网健康接口返回预期结果时才显示 Operational；断言或公网检查失败显示 Failed，执行异常、超时、未完成和超过 10 分钟的结果显示 Unknown。重启或发布版本变化后，等待该版本的新结果。关卡状态按 `levelNN.test.js` 文件名或测试标题开头的关卡编号识别；没有对应测试的关卡显示 Unknown。新增测试应沿用这些命名方式。
-
-历史按 UTC 日保存最近 30 天的有效成功和失败轮数，Unknown 不计入采样可用率；这一比例不是精确在线时长。状态只代表本地自动化测试和一次公网健康检查，不能替代生产入口的协议或浏览器验收。Status 与主站位于同一台机器时，整机或网络故障也可能使 Status 无法访问。
+脚本核对进程目录、健康接口和第 15、17、18、21 关的协议响应。切换失败时恢复上一版并复查。成功后保留当前和上一版。首次迁移兼容 12 位目录名，新版本使用完整提交号。
 
 ## 自动化测试
 

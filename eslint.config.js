@@ -6,6 +6,7 @@ module.exports = [
   {
     ignores: [
       'coverage/**',
+      'dist/**',
       'logs/**',
       'node_modules/**',
       'public/js/alpinejs3.min.js',
@@ -29,7 +30,7 @@ module.exports = [
     },
   },
   {
-    files: ['scripts/build-site.js', 'src/**/*.js', 'status/**/*.js'],
+    files: ['scripts/*.js', 'src/**/*.js', 'status/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

@@ -6,7 +6,7 @@
   "author": "iconquestion",
   "type": "commonjs",
   "engines": {
-    "node": "24.14.0"
+    "node": "24.24.0"
   },
   "main": "src/index.js",
   "scripts": {
@@ -15,6 +15,7 @@
     "start": "node src/index.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "build": "node scripts/build-release.js",
     "build:site": "node scripts/build-site.js",
     "format": "prettier --write .",
     "format:check": "prettier --check . && node scripts/build-site.js --check"
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.25.1",
+    "esbuild": "0.25.12",
     "eslint": "^9.25.1",
     "eslint-config-prettier": "^10.1.2",
     "globals": "^16.0.0",
