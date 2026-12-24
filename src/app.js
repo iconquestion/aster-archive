@@ -25,8 +25,13 @@ function createApp({ appOrigin, logger, wordle }) {
     path.join(__dirname, '../public/08-c2x8m5q9nv'),
     'Level 08 directory'
   );
+  // 源码从 npm 读取前端资源，发布包将用到的文件放在 assets 下。
+  const vendorDir =
+    path.extname(__filename) === '.cjs'
+      ? __dirname
+      : path.resolve(__dirname, '../node_modules');
   const bootstrapDir = requireExistingPath(
-    path.join(__dirname, '../node_modules/bootstrap'),
+    path.join(vendorDir, 'bootstrap'),
     'Bootstrap directory'
   );
 
@@ -63,7 +68,7 @@ function createApp({ appOrigin, logger, wordle }) {
     })
   );
 
-  const md5Script = require.resolve('js-md5/build/md5-lite.min.js');
+  const md5Script = path.join(vendorDir, 'js-md5/build/md5-lite.min.js');
   app.get('/js/md5.js', (_req, res) => {
     res.sendFile(md5Script);
   });

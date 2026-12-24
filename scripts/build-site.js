@@ -36,7 +36,7 @@ function time(date) {
 }
 
 function article(entry) {
-  const { date, from, types, title, intro, changes, statusLink } = entry;
+  const { date, from, types, title, intro, changes } = entry;
   assert(!from || from < date);
   assert(types.length && changes.length, title);
   const badges = types.map((type) => {
@@ -51,7 +51,6 @@ function article(entry) {
     <h2>${escape(title)}</h2>
     ${intro ? `<p class="intro">${escape(intro)}</p>` : ''}
     <ul>${changes.map((change) => `<li>${escape(change)}</li>`).join('')}</ul>
-    ${statusLink ? '<a href="/status/" class="d-inline-block mt-3">查看运行状态 ↗︎</a>' : ''}
   </article>`;
 }
 

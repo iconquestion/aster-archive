@@ -1,3 +1,6 @@
+# Local release
+dist/
+
 # Dependencies
 node_modules/
 

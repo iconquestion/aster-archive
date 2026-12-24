@@ -12,7 +12,7 @@ Aster Archive 是一个 Web 闯关游戏，风格接近小型 WebCTF。你需要
 
 ## 本地运行
 
-1. 使用 Node.js `24.14.0`，在仓库根目录运行 `npm ci`。
+1. 使用 Node.js `24.24.0`，在仓库根目录运行 `npm ci`。
 2. 提供 `TLS_KEY_PATH` 和 `TLS_CERT_PATH`。可以通过进程环境变量设置，也可以将 `config/.env.example` 复制为 `config/.env` 后填写。相对路径以仓库根目录为基准。
 3. 运行 `npm start`，打开 [http://localhost:8080/](http://localhost:8080/)。
 
@@ -38,6 +38,8 @@ TLS_CERT_PATH=config/.env.tls.local/cert.pem
 如果 OpenSSL 找不到 `openssl.cnf`，在 `req` 后加 `-config NUL`（PowerShell）或 `-config /dev/null`（Linux/macOS）。
 
 </details>
+
+运行 `npm run build` 生成独立发布目录 `dist/`。PM2 发布流程见[维护指南](./docs/maintenance.md#发布产物)。
 
 ## 开发与文档
 
