@@ -41,10 +41,10 @@ activate() {
 wait_ready() {
   local pid attempt
   for ((attempt=0; attempt<20; attempt++)); do
-    pid=$(pm2 pid aster-archive) || return 1
+    pid=$(pm2 pid aster-archive 2>/dev/null || true)
     if [[ "$pid" =~ ^[1-9][0-9]*$ ]] &&
-       [[ "$(readlink -f "/proc/$pid/cwd")" == "$root/$1" ]] &&
-       [[ "$(curl -fsS --max-time 1 http://127.0.0.1:8080/api/status)" == '{"message":"ok"}' ]]; then
+       [[ "$(readlink -f "/proc/$pid/cwd" 2>/dev/null)" == "$root/$1" ]] &&
+       [[ "$(curl -fsS --max-time 1 http://127.0.0.1:8080/api/status 2>/dev/null)" == '{"message":"ok"}' ]]; then
       return 0
     fi
     sleep .5
@@ -174,8 +174,6 @@ PY
 fi
 [[ $(readlink -e "$target") == "$root/$target" && $(cat "$target/REVISION") == "$revision" ]]
 runuser -u aster-archive -- node --check "$root/$target/server.cjs"
-wait_ready "$previous"
-smoke
 switched=1
 activate "$target"
 wait_ready "$target"

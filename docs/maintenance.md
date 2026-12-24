@@ -63,7 +63,7 @@
 ### 首次接入
 
 1. 管理员将[发布脚本](../scripts/deploy-release.sh)安装到 `/usr/local/sbin/aster-archive-deploy`，归 root 所有。为 `aster-deploy` 设置独立密钥及 SSH 强制命令，仅允许通过 sudo 无参数执行此入口，禁用交互和转发。脚本更新也由管理员审核安装。
-2. 用 `aster-archive` 用户运行同名单实例 PM2 应用。工作目录为 `/var/www/aster-archive/current`，入口为 `server.cjs`，Node 参数为 `--env-file=/etc/aster-archive/production.env`。配置中使用证书和日志的绝对路径。首次启动后以该用户保存 PM2 进程列表。
+2. 用 `aster-archive` 用户运行同名单实例 PM2 应用。启动时显式指定 `--cwd /var/www/aster-archive/current`（确保 PM2 记住逻辑软链接路径而非物理版本目录），入口为 `server.cjs`，Node 参数为 `--env-file=/etc/aster-archive/production.env`。配置中使用证书和日志的绝对路径。首次启动后以该用户保存 PM2 进程列表。
 3. 在 GitHub 的 `production` 环境中仅允许 `main`，设置 Required reviewers、专用密钥 `DEPLOY_SSH_KEY` 和主机记录 `DEPLOY_KNOWN_HOSTS`。最后将仓库变量 `ASTER_PM2_READY` 设为 `true`。未启用时只发布构建产物。缺少审批规则时部署任务在 SSH 连接前失败。
 
 ### 切换与回滚
@@ -79,16 +79,15 @@
 - 面向 `main` 的 PR 更新、`main` 上的推送和手动触发都会运行 `ci-gate`，包括纯文档改动。PR 更新会取消该 PR 的旧运行。
 - `ci-gate` 在同一台 Runner 安装一次依赖，依次执行格式检查、ESLint、测试环境初始化和完整测试，任一步失败即停止。变更须通过 PR 合入 `main`，合并前须与最新 `main` 保持同步并通过 `ci-gate`。
 
-| 测试                 | 覆盖                                                                                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 基础运行             | 健康检查、配置校验、日志轮转、全局错误、OPTIONS 和 CORS、端口冲突回滚与有界停机。 [配置](../test/config.test.js) · [HTTP 行为](../test/http/runtime.test.js) · [监听与停机](../test/protocol/lifecycle.test.js) |
-| 普通 HTTP 与静态线索 | 第 01–16 关的 HTTP 用例通过正式 Express 应用验证线索载体、目录索引和请求分支。第 18 关起的通用关卡用例使用独立的测试应用。 [关卡测试](../test/http/levels.test.js)                                              |
-| 特殊协议             | 第 15 关的 WebSocket 初始化和一次合法移动、第 17 关的 Trailer，以及第 21 关的 Early Hints 和序曲文本。测试在本机随机端口监听。 [协议测试](../test/protocol/protocol.test.js)                                    |
-| 脱敏档案             | 第 25 关验证按编号取得密文、Worker 解密与脱敏；浏览器行为和缓存按下节复核。 [接口测试](../test/http/levels.test.js) · [Worker 测试](../test/http/level25.test.js)                                               |
-| 远程移交             | 第 26 关通过正式应用检查预检、JSON 与表单提交和回执响应头。真实浏览器行为按下节复核。 [接口测试](../test/http/level26.test.js)                                                                                  |
-| 售货机认证           | 第 12 关通过正式 Express 应用验证凭据分离、会话隔离、重新登录和退出、北京时间午夜过期、输入校验及 Cookie 属性。 [售货机认证测试](../test/http/level12.test.js)                                                  |
-| Wordle               | 第 20 关通过正式 Express 应用验证签名、逐位反馈、次数边界、并发猜测、重置、令牌到期、跨实例一致性和通关返回值。 [Wordle 测试](../test/http/level20.test.js)                                                     |
-| 安保档案             | 第 23 关验证 AES-GCM 响应、WASM 认证解密及脚本 SRI 与实际文件一致。 [档案测试](../test/http/level23.test.js)                                                                                                    |
+| 测试                 | 覆盖                                                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基础运行与首页       | 配置校验、全局错误、第 17 关 CORS、端口冲突回滚、优雅停机、首页锚点与 `Last Build`。 [配置](../test/config.test.js) · [HTTP 行为](../test/http/runtime.test.js) · [监听与停机](../test/protocol/lifecycle.test.js) · [首页与记录](../test/http/archive.test.js) |
+| 普通 HTTP 与静态线索 | 第 01–16 关（不含 10、11、12、15）及第 18、19、22、24、25 关的核心接口、线索载体与目录索引。 [关卡测试](../test/http/levels.test.js)                                                                                                                            |
+| 特殊协议             | 第 15 关的 WebSocket 初始化和一次合法移动、第 17 关的 Trailer，以及第 21 关的 Early Hints 和序曲文本。测试在本机随机端口监听。 [协议测试](../test/protocol/protocol.test.js)                                                                                    |
+| 售货机认证           | 第 12 关登录、13 号房线索、退出失效、输入校验与北京时间午夜过期。 [售货机认证测试](../test/http/level12.test.js)                                                                                                                                                |
+| Wordle               | 第 20 关开局与重复字母计分、通关返回值、6 次用尽、重置、无效令牌/猜测拒绝与缺密钥 503 降级。 [Wordle 测试](../test/http/level20.test.js)                                                                                                                        |
+| 安保档案             | 第 23 关验证 AES-GCM 响应、WASM 认证解密及脚本 SRI 与实际文件一致。 [档案测试](../test/http/level23.test.js)                                                                                                                                                    |
+| 脱敏档案与远程移交   | 第 25 关密文与 Worker 解密脱敏、第 26 关预检/提交与回执响应头、第 27 关矩阵重定向链与答案提交。 [第 25 关](../test/http/level25.test.js) · [第 26 关](../test/http/level26.test.js) · [第 27 关](../test/http/level27.test.js)                                  |
 
 现有自动化覆盖部分第 01–17 关可单独观察的线索和协议行为；第 10、11 关目前没有对应自动化测试。第 19 关检查字体资源可加载、题面包含反查所需的字母，以及下一关入口可访问。完整解题、题面引导和关卡衔接按下节人工复核。
 

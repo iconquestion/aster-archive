@@ -30,7 +30,7 @@ module.exports = [
     },
   },
   {
-    files: ['scripts/*.js', 'src/**/*.js', 'status/**/*.js'],
+    files: ['scripts/*.js', 'src/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

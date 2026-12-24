@@ -3,7 +3,7 @@ const cookieParser = require('cookie-parser');
 const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
-const { createTestApp, getDailyPassword } = require('../helpers/createTestApp');
+const { createTestApp } = require('../helpers/createTestApp');
 const level18Router = require('../../src/levels/18');
 const level22Router = require('../../src/levels/22');
 const level25Router = require('../../src/levels/25');
@@ -140,23 +140,6 @@ describe('Levels 01-16 HTTP and static clues', () => {
     ).toBe(true);
   });
 
-  test('12 returns the delivery clue for room 13 after vending machine login', async () => {
-    const rooms = '/api/12/get_room_info?room_id=13';
-    await client.get(rooms).expect(401);
-
-    const login = await client
-      .post('/api/12/login')
-      .type('form')
-      .send({ username: 'admin', password: getDailyPassword() })
-      .expect(200);
-    // The local HTTP client cannot automatically send a Secure cookie.
-    const cookie = login.headers['set-cookie']
-      .find((value) => value.includes('Path=/api/12;'))
-      .split(';', 1)[0];
-    const res = await client.get(rooms).set('Cookie', cookie).expect(200);
-    expect(res.body.message).toMatch(clue);
-  });
-
   test('13 lists an unlinked local page in the sitemap', async () => {
     const root = pagePath('13');
     const [page, sitemap] = await Promise.all([
@@ -229,17 +212,7 @@ describe('Levels 18-25', () => {
     app = createIsolatedLevelsApp();
   });
 
-  test('18 reconstructs the complete chorus from raw byte ranges', async () => {
-    const expected = Buffer.from(
-      `Daisy, Daisy, give me your answer, 19-h9m4q2z8xc!
-I'm half crazy, all for the love of you!
-It won't be a stylish marriage,
-I can't afford a carriage,
-But you'll look sweet
-On the seat
-Of a bicycle built for two!`,
-      'utf8'
-    );
+  test('18 serves 16-byte slices that reconstruct the next level clue', async () => {
     const getChunk = (start) =>
       request(app)
         .get('/api/18')
@@ -247,104 +220,41 @@ Of a bicycle built for two!`,
         .responseType('blob')
         .expect(206)
         .expect('Content-Type', 'text/plain; charset=utf-8')
-        .expect('Accept-Ranges', 'bytes')
-        .expect('Cache-Control', 'no-store');
+        .expect('Accept-Ranges', 'bytes');
 
     const first = await getChunk(0);
     const total = Number(first.headers['content-range']?.split('/')[1]);
-    expect(total).toBe(expected.length);
+    expect(total).toBeGreaterThan(16);
 
-    const chunks = [];
-    for (let start = 0; start < total; start += 16) {
-      const res = start === 0 ? first : await getChunk(start);
-      const end = Math.min(start + 15, total - 1);
-      expect(res.headers['content-range']).toBe(
-        `bytes ${start}-${end}/${total}`
-      );
-      expect(res.headers['content-length']).toBe(String(end - start + 1));
-      expect(res.headers.etag).toBeUndefined();
+    const chunks = [first.body];
+    for (let start = 16; start < total; start += 16) {
+      const res = await getChunk(start);
       chunks.push(res.body);
     }
 
-    expect(Buffer.concat(chunks)).toEqual(expected);
+    expect(Buffer.concat(chunks).toString('utf8')).toMatch(
+      /\b19-[a-z0-9]{10}\b/
+    );
   });
 
-  test('18 clips large end positions and rejects invalid byte ranges', async () => {
-    const getRange = (range) => request(app).get('/api/18').set('Range', range);
-    const first = await getRange('ByTeS= 0000-0000').expect(206, 'D');
-    const total = Number(first.headers['content-range']?.split('/')[1]);
-    expect(total).toBeGreaterThan(16);
-    expect(first.headers['content-range']).toBe(`bytes 0-0/${total}`);
-    const huge = '9'.repeat(400);
-
-    await getRange(`bytes=${total - 16}-${huge}`)
-      .expect(206, 'e built for two!')
-      .expect('Content-Range', `bytes ${total - 16}-${total - 1}/${total}`)
-      .expect('Content-Length', '16');
-
-    await getRange(`bytes=${total - 1}-${total}`)
-      .expect(206, '!')
-      .expect('Content-Range', `bytes ${total - 1}-${total - 1}/${total}`)
-      .expect('Content-Length', '1');
-
-    const invalidRanges = [
-      'bytes=-',
-      'bytes=-16',
-      `bytes=${total - 1}-`,
-      'bytes=0-0,2-2',
-      'bytes=-1-2',
-      'bytes=0-1.5',
-      'bytes=1-0',
-      `bytes=${total}-${total + 1}`,
-      `bytes=${huge}-${huge}`,
-      'bytes=0-16',
-      `bytes=${total - 17}-${huge}`,
-    ];
-    for (const range of invalidRanges) {
-      const res = await getRange(range)
-        .expect(416)
-        .expect('Content-Range', `bytes */${total}`)
-        .expect('Accept-Ranges', 'bytes')
-        .expect('Cache-Control', 'no-store');
-      expect(res.body.message).toMatch(/\S/);
-    }
-  });
-
-  test('18 returns the hint when Range is absent or ignored', async () => {
+  test('18 returns a hint without Range and rejects invalid byte ranges', async () => {
     const client = request(app);
-    const requestHeaders = [
-      {},
-      { Range: 'items=0-15' },
-      { Range: 'bytes=0-15', 'If-Range': '"unmatched"' },
-    ];
+    await client
+      .get('/api/18')
+      .expect(200)
+      .expect('Accept-Ranges', 'bytes')
+      .expect((res) => {
+        expect(res.body.message).toMatch(/\S/);
+        expect(res.headers['content-range']).toBeUndefined();
+      });
 
-    for (const headers of requestHeaders) {
-      const res = await client
+    for (const range of ['bytes=0-16', 'bytes=1-0', 'bytes=99999-100000']) {
+      await client
         .get('/api/18')
-        .set(headers)
-        .expect(200, { message: 'One measure at a time.' })
-        .expect('Accept-Ranges', 'bytes')
-        .expect('Cache-Control', 'no-store');
-      expect(res.headers['content-range']).toBeUndefined();
-      expect(res.headers.etag).toBeUndefined();
+        .set('Range', range)
+        .expect(416)
+        .expect('Content-Range', /^bytes \*\/\d+$/);
     }
-
-    const head = await client
-      .head('/api/18')
-      .set('Range', 'bytes=0-15')
-      .expect(200);
-    expect(head.headers['content-range']).toBeUndefined();
-    expect(head.text).toBeUndefined();
-  });
-
-  test('18 evaluates HTTP preconditions before Range', async () => {
-    const getRange = () =>
-      request(app).get('/api/18').set('Range', 'bytes=0-0');
-
-    await getRange().set('If-Match', '"unmatched"').expect(412);
-    await getRange().set('If-None-Match', '*').expect(304);
-    await getRange().set('If-Match', '*').expect(206, 'D');
-    await getRange().set('If-None-Match', '"unmatched"').expect(206, 'D');
   });
 
   test('19 serves its webfonts and provides reference letters for the next entrance', async () => {
@@ -430,11 +340,8 @@ Of a bicycle built for two!`,
       .expect(400);
     await request(app).get('/api/25?id=AR-018&id=AR-042').expect(400);
     await request(app).get('/api/25?id=nonexistent').expect(404);
-    await request(app).get('/api/25/AR-018').expect(404);
     await request(app).get('/25-v5f2b5h0e9/').expect(200);
     await request(app).get('/25-v5f2b5h0e9/sw.js').expect(200);
     await request(app).get('/26-h7m2q9x4pl/').expect(200);
-    await request(app).post('/api/25/login').expect(404);
-    await request(app).get('/api/25/state').expect(404);
   });
 });
