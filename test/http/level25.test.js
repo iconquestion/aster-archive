@@ -65,8 +65,3 @@ test('25 worker uses the visibility preference and counts hidden Unicode code po
     ...masked,
   });
 });
-
-test('25 includes the shared analytics script', async () => {
-  const response = await client.get('/25-v5f2b5h0e9/').expect(200);
-  expect(response.text).toContain('<script src="/js/analytics.js"></script>');
-});

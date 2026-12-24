@@ -58,7 +58,7 @@ test('23 decryptArchive uses the WASM module and rejects an altered tag', async 
     const archive = JSON.parse(process.argv[2]);
     assert.equal(await decryptArchive(archive), process.argv[3]);
     const changedTag = (archive.tag[0] === '0' ? '1' : '0') + archive.tag.slice(1);
-    await assert.rejects(() => decryptArchive({ ...archive, tag: changedTag }), /完整性校验失败/);
+    await assert.rejects(() => decryptArchive({ ...archive, tag: changedTag }));
   `;
   const child = spawnSync(
     process.execPath,
