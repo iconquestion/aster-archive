@@ -1,3 +1,4 @@
+// 服务监听与生命周期测试：验证端口冲突回滚和优雅停机。
 const { once } = require('node:events');
 const http = require('node:http');
 const net = require('node:net');
@@ -20,6 +21,7 @@ async function occupyPort() {
   };
 }
 
+// HTTP 或 HTTPS 任一端口已被占用时，启动报错并回滚关闭另一端监听
 test.each(['httpPort', 'httpsPort'])(
   'startup rolls back the other listener when %s is occupied',
   async (name) => {
@@ -44,6 +46,7 @@ test.each(['httpPort', 'httpsPort'])(
   }
 );
 
+// stop() 会等待在途 HTTP 请求完成，并主动关闭已建立的 WebSocket 连接
 test('stop lets in-flight HTTP finish and closes active WebSocket connections', async () => {
   const logger = { ...createSilentLogger(), warn: jest.fn() };
   const runtime = await createStartedTestServers({ logger });

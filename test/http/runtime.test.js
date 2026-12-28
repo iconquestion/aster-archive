@@ -1,3 +1,4 @@
+// 全局运行时行为测试：验证 4xx/5xx 错误处理策略与第 17 关 CORS 作用域隔离。
 const fs = require('node:fs');
 const { PassThrough } = require('node:stream');
 const request = require('supertest');
@@ -27,6 +28,7 @@ afterAll(async () => {
   await runtime?.close();
 });
 
+// 非法 JSON（400）与缺失静态资源（404）不记入 error 日志
 test('preserves malformed JSON and missing static files as 4xx without logging errors', async () => {
   await client
     .post('/api/14/login')
@@ -37,6 +39,7 @@ test('preserves malformed JSON and missing static files as 4xx without logging e
   expect(logger.error).not.toHaveBeenCalled();
 });
 
+// 未知服务端异常记入 error 日志并返回通用 JSON 500，不泄露内部堆栈
 test('logs a server error and returns a generic JSON response', async () => {
   const error = new Error('internal fixture details');
   const stream = new PassThrough();
@@ -52,6 +55,7 @@ test('logs a server error and returns a generic JSON response', async () => {
   expect(logger.error).toHaveBeenCalledWith(error.stack);
 });
 
+// 第 17 关 CORS 仅放行配置的 APP_ORIGIN 与 GET/HEAD，不扩散到其他路由或 POST
 test('level 17 CORS stays scoped to its permitted origin and route', async () => {
   await client
     .options(letter)

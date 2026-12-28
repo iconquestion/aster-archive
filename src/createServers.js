@@ -1,3 +1,4 @@
+// 监听与停机管理：同时启动 HTTP(8080) 与 HTTPS(8443)，挂接第 15 关 WebSocket 升级，支持单端失败回滚与优雅停机。
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
@@ -54,6 +55,7 @@ function createServers({
     });
   }
 
+  // 同时绑定 HTTP 与 HTTPS；任一端口失败时回滚已打开的监听。
   function start() {
     if (stopPromise) return Promise.reject(new Error('Servers have stopped'));
     if (startPromise) return startPromise;
@@ -83,6 +85,7 @@ function createServers({
     return stopPromise;
   }
 
+  // 优雅停机：停止接入新连接、等待在途请求与 WS 收尾，超时后强制关闭剩余 socket。
   async function drain() {
     // 先等正在绑定的操作结束，避免监听器在回滚之后才打开。
     await bindings;
