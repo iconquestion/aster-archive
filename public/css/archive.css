@@ -91,11 +91,6 @@ h1 {
 .btn-primary span {
   margin-left: 0.6rem;
 }
-.btn-outline-primary {
-  --bs-btn-bg: white;
-  --bs-btn-color: #1859ad;
-  --bs-btn-border-color: #b1c9e7;
-}
 .inside {
   margin: 0;
   padding: clamp(1.5rem, 4.5vw, 3.5rem);
@@ -128,21 +123,12 @@ h1 {
   line-height: 1.2;
   margin-right: 0.35rem;
 }
-.latest {
-  display: grid;
-  font-weight: 600;
-}
-.date,
-.milestones time,
-.build {
-  font-variant-numeric: tabular-nums;
-  color: #516782;
-  font-size: 0.85rem;
-  font-weight: 500;
-}
 .build {
   display: block;
+  font-variant-numeric: tabular-nums;
+  color: #516782;
   font-size: 0.79rem;
+  font-weight: 500;
 }
 footer {
   margin-top: 1.25rem;
@@ -156,115 +142,8 @@ footer strong,
 footer a:hover {
   color: white;
 }
-.log-header {
-  border-radius: 1.4rem;
-  padding-block: 2.3rem;
-}
-.log-header h1 {
-  font:
-    700 2.5rem/1.3 'Songti SC',
-    'Noto Serif CJK SC',
-    serif;
-  letter-spacing: 0.03em;
-}
-.log-header a {
-  font-weight: 600;
-}
-.entry {
-  padding: clamp(1.25rem, 3vw, 2rem);
-  scroll-margin-top: 1rem;
-}
-.entry + .entry {
-  margin-top: 1.5rem;
-}
-.entry:target {
-  outline: 2px solid #5695ea;
-}
-.entry h2 {
-  font-size: 1.4rem;
-  margin: 1rem 0 0.75rem;
-}
-.entry ul {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-.entry li + li {
-  margin-top: 0.45rem;
-}
-.entry li::marker {
-  color: #7b9fc8;
-}
-.intro {
-  color: #254d80;
-  font-family: 'Songti SC', 'Noto Serif CJK SC', serif;
-}
-.tag {
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.55;
-  padding: 0.2rem 0.65rem;
-  border-radius: 2rem;
-}
-.tag-level {
-  color: #124faf;
-  background: #e3eeff;
-}
-.tag-rework {
-  color: #7141b0;
-  background: #f1eaff;
-}
-.tag-improvement {
-  color: #0a6b68;
-  background: #daf5f4;
-}
-.tag-fix {
-  color: #9f4600;
-  background: #ffedd7;
-}
-.tag-infrastructure {
-  color: #4d5a70;
-  background: #edf1f6;
-}
-.overview {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.5rem;
-  margin: 0;
-}
-.overview dt {
-  font-weight: 400;
-}
-.overview dd {
-  margin: 0;
-  text-align: right;
-  color: #163a65;
-  font-weight: 600;
-}
-.milestones {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.milestones li + li {
-  margin-top: 0.9rem;
-}
-.milestones a,
-.quick a {
-  display: block;
-}
-.milestones time {
-  display: block;
-  font-size: 0.78rem;
-}
-.quick a {
-  padding: 0.35rem 0;
-}
-.quick a::after {
-  content: '↗︎';
-  float: right;
-}
 @media (max-width: 991.98px) {
-  .hero:not(.log-header) {
+  .hero {
     background:
       linear-gradient(to right, #fff 52%, transparent 72%),
       linear-gradient(white, transparent 22%) right bottom / 60% 35vw no-repeat,
@@ -272,10 +151,6 @@ footer a:hover {
   }
   .hero .btn {
     padding-inline: 0.85rem;
-  }
-  .log-header {
-    background-image:
-      linear-gradient(to right, #fff 44%, transparent 68%), url(/archive.svg);
   }
   .story {
     padding: 0;
@@ -286,15 +161,11 @@ footer a:hover {
   }
 }
 @media (max-width: 767.98px) {
-  .hero:not(.log-header) {
+  .hero {
     background:
       linear-gradient(white, transparent 23%) bottom / 100% 65vw no-repeat,
       url(/archive.svg) right bottom / 112% auto no-repeat;
     padding-bottom: 65vw;
-  }
-  .log-header {
-    background: white;
-    padding-bottom: 1.5rem;
   }
   .archive-shell {
     padding: 0.75rem;

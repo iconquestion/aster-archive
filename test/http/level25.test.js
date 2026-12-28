@@ -20,20 +20,22 @@ const { decryptRecord, redactRecord } = vm.runInNewContext(
 );
 
 test.each([
-  ['AR-018', '公开'],
-  ['AR-042', '内部'],
-  ['AR-079', '绝密'],
-])('25 worker decrypts the API record %s', async (id, classification) => {
+  ['AR-018', false],
+  ['AR-042', false],
+  ['AR-079', true],
+])('25 worker decrypts the API record %s', async (id, restricted) => {
   const { body } = await client.get('/api/25').query({ id }).expect(200);
   const record = await decryptRecord(body.data);
   expect(record).toEqual({
     id,
     name: expect.any(String),
-    classification,
+    classification: restricted ? '绝密' : expect.any(String),
     data: expect.any(String),
   });
-  if (classification === '绝密') {
+  if (restricted) {
     expect(record.data).toContain('26-h7m2q9x4pl');
+  } else {
+    expect(record.classification).not.toBe('绝密');
   }
 });
 

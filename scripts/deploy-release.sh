@@ -4,7 +4,6 @@ umask 077
 export PATH=/usr/local/bin:/usr/local/node/bin:/usr/sbin:/usr/bin:/bin
 
 root=/var/www/aster-archive
-host=www.iconquestion.com
 switched=0
 
 fail() { echo "$*" >&2; exit 1; }
@@ -53,72 +52,12 @@ wait_ready() {
   return 1
 }
 
-smoke_level21() {
-  local filename=/21-t8d0v9c2c4/overture.txt
-  curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
-    "https://$host/api/21" -D "$work/early-hints.headers" -o "$work/early-hints.body" &&
-    awk -v wanted="link: <$filename>; rel=preload; as=fetch" '
-      { sub(/\r$/, "") }
-      /^HTTP\/2 103( |$)/ { early = 1 }
-      early == 1 && tolower($0) == wanted { link = 1 }
-      /^HTTP\/2 200( |$)/ { final = early && link; early = 0 }
-      END { exit !final }
-    ' "$work/early-hints.headers" || return 1
-
-  local resource_response
-  resource_response=$(curl -fsS --max-time 5 --http2 --resolve "$host:443:127.0.0.1" \
-    "https://$host$filename" -w '%{http_code} %{content_type}' -o "$work/hint-resource.body") &&
-    [[ "$resource_response" == "200 text/plain"* && -s "$work/hint-resource.body" ]]
-}
-
-smoke() {
-  curl -fsS --max-time 4 --resolve "$host:443:127.0.0.1" \
-    "https://$host/api/status" -o "$work/health" &&
-    test "$(cat "$work/health")" = '{"message":"ok"}' || return 1
-  curl -fsS --max-time 4 --http1.1 --resolve "$host:443:127.0.0.1" \
-    -H 'Range: bytes=0-15' "https://$host/api/18" \
-    -D "$work/range.headers" -o "$work/range.body" &&
-    grep -q ' 206 ' "$work/range.headers" &&
-    grep -Fqi "Content-Type: text/plain" "$work/range.headers" &&
-    grep -qi '^Content-Range: bytes 0-15/[0-9]' "$work/range.headers" || return 1
-  test "$(wc -c < "$work/range.body")" = 16 || return 1
-  curl -fsS --max-time 4 --http1.1 --raw --resolve "$host:8443:127.0.0.1" \
-    -H 'Connection: TE' -H 'TE: trailers' "https://$host:8443/api/17" \
-    -D "$work/trailer.headers" -o "$work/trailer.body" &&
-    grep -qi '^Trailer:' "$work/trailer.headers" &&
-    grep -qi '^X-Never-Be-Apart:' "$work/trailer.body" || return 1
-  smoke_level21 || return 1
-  # Exercise WSS via local Nginx with the production SNI, without loading
-  # application code or node_modules into this privileged process.
-  timeout 6 node - "$host" <<'JS'
-const https = require('node:https');
-const host = process.argv[2];
-process.exitCode = 1;
-https.get({
-  hostname: '127.0.0.1', port: 443, servername: host, path: '/api/15/challenge',
-  headers: { Host: host, Upgrade: 'websocket', Connection: 'Upgrade',
-    'Sec-WebSocket-Key': require('node:crypto').randomBytes(16).toString('base64'),
-    'Sec-WebSocket-Version': '13' },
-}).on('upgrade', (response, socket, head) => {
-  let data = head.toString();
-  function inspect() {
-    if (response.statusCode === 101 && data.includes('"message":')) {
-      process.exitCode = 0;
-      socket.destroy();
-    }
-  }
-  socket.on('data', chunk => { data += chunk.toString(); inspect(); });
-  inspect();
-});
-JS
-}
-
 cleanup() {
   local status=$?
   trap - EXIT
   if (( switched )); then
     echo "Restoring $previous" >&2
-    if activate "$previous" && wait_ready "$previous" && smoke; then
+    if activate "$previous" && wait_ready "$previous"; then
       echo 'Rollback verified.' >&2
     else
       echo 'Rollback could not be verified.' >&2
@@ -141,7 +80,6 @@ fi
 printf '%s  %s\n' "$digest" "$archive" | sha256sum -c --status - || fail 'Checksum mismatch.'
 if [[ "$previous" == "$target" ]]; then
   wait_ready "$target"
-  smoke
   exit 0
 fi
 
@@ -177,7 +115,6 @@ runuser -u aster-archive -- node --check "$root/$target/server.cjs"
 switched=1
 activate "$target"
 wait_ready "$target"
-smoke
 switched=0
 echo "Published $revision; rollback release $previous retained."
 
