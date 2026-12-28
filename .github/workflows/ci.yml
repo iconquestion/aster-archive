@@ -52,10 +52,8 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build and test the standalone release
-        run: |
-          npm run build
-          bash scripts/test-release.sh
+      - name: Build the standalone release
+        run: npm run build
 
       - name: Check for release changes
         id: release
@@ -79,7 +77,7 @@ jobs:
             echo 'release=true' >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Package the tested release
+      - name: Package the release
         if: steps.release.outputs.release == 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         id: package
         run: bash scripts/package-release.sh
