@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# 将 dist/ 归档为 $RUNNER_TEMP/aster-release/aster-archive-<SHA>.tar.gz 并生成自检通过的 .sha256，
+# 打包前核对 dist/REVISION 与 GITHUB_SHA、git HEAD 三者一致。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

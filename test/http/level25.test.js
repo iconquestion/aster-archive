@@ -1,3 +1,4 @@
+// 第 25 关（客户端脱敏档案）测试：API 加密响应、Service Worker 解密防篡改与可见性/Unicode 隐藏计数。
 const { webcrypto } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -19,6 +20,7 @@ const { decryptRecord, redactRecord } = vm.runInNewContext(
   { filename: workerPath }
 );
 
+// Worker 能解密三条档案密文，绝密档案解出第 26 关入口
 test.each([
   ['AR-018', false],
   ['AR-042', false],
@@ -39,6 +41,7 @@ test.each([
   }
 });
 
+// 同 ID 重复请求使用不同 IV，密文被改 1 bit 时解密抛错
 test('25 encrypts with a fresh IV and the worker rejects an altered tag', async () => {
   const { body } = await client.get('/api/25?id=AR-079').expect(200);
   const repeat = await client.get('/api/25?id=AR-079').expect(200);
@@ -50,6 +53,7 @@ test('25 encrypts with a fresh IV and the worker rejects an altered tag', async 
   await expect(decryptRecord(bytes.toString('base64'))).rejects.toThrow();
 });
 
+// 校验普通档案开关与绝密强制脱敏，且隐藏长度按 Unicode 码点计数（含代理对字符）
 test('25 worker uses the visibility preference and counts hidden Unicode code points', () => {
   const record = { id: 'AR-018', classification: '公开', data: '档案𠮷' };
   const masked = { data: '***', hidden: true, hiddenLength: 3 };

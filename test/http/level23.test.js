@@ -1,3 +1,4 @@
+// 第 23 关（安保档案）测试：AES-256-GCM 动态密文、WASM 解密校验与页面 SRI 完整性一致。
 const { createDecipheriv, createHash } = require('node:crypto');
 const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
@@ -18,6 +19,7 @@ function createClient() {
   return request(app);
 }
 
+// 每次请求生成全新 key/iv 的 AES-256-GCM 密文，响应不明文包含 flag 且可解密出第 24 关入口
 test('23 returns fresh authenticated ciphertext and no plaintext flag', async () => {
   const client = createClient();
   const first = await client
@@ -47,6 +49,7 @@ test('23 returns fresh authenticated ciphertext and no plaintext flag', async ()
   await client.get('/24-n2w0c9l1t8/').expect(200);
 });
 
+// 客户端 WASM 模块能正确解密接口响应，并拒绝认证标签被篡改的密文
 test('23 decryptArchive uses the WASM module and rejects an altered tag', async () => {
   const { body } = await createClient().get('/api/23').expect(200);
   const glueUrl = pathToFileURL(path.join(levelDir, 'archive.mjs')).href;
@@ -78,6 +81,7 @@ test('23 decryptArchive uses the WASM module and rejects an altered tag', async 
   });
 });
 
+// index.html 对 security.mjs 的 SRI(sha384) 声明与实际文件一致，且静态目录不含明文 flag
 test('23 security module matches its SRI declaration and static files contain no flag', () => {
   const html = readFileSync(path.join(levelDir, 'index.html'), 'utf8');
   const tag = html.match(/<script\b[^>]*\bsrc="\.\/security\.mjs"[^>]*>/s)?.[0];

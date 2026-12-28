@@ -1,4 +1,6 @@
 #!/bin/bash
+# 生产服务器接收并上线发布包的入口脚本（安装路径：/usr/local/sbin/aster-archive-deploy）。
+# 由 aster-deploy 的 SSH 强制命令以 root 无参调用；修改本文件后需手动同步安装到服务器。
 set -euo pipefail
 umask 077
 export PATH=/usr/local/bin:/usr/local/node/bin:/usr/sbin:/usr/bin:/bin
@@ -8,6 +10,7 @@ switched=0
 
 fail() { echo "$*" >&2; exit 1; }
 
+# 1. 抢占部署互斥锁，并从 SSH 标准输入首行读取 <revision> <sha256> <size>（上限 16 MiB）
 [[ $EUID == 0 && $# == 0 ]] || fail 'Use the restricted deployment account.'
 cd "$root"
 exec 9>/run/aster-archive-cutover.lock
@@ -27,6 +30,7 @@ previous_sha=$(cat "$previous/REVISION")
   fail 'Invalid current revision.'
 work=$(mktemp -d "$root/.deploy.XXXXXX")
 
+# 2. 切换软链、重启 PM2、轮询本机 /api/status 验收，以及切换后失败自动回滚
 pm2() {
   runuser -u aster-archive -- env PM2_HOME=/var/lib/aster-archive/.pm2 /usr/local/bin/pm2 "$@"
 }
@@ -72,6 +76,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# 3. 接收压缩包并校验 SHA-256（未切版前上传中断返回 75，供 CI 重试一次）
 archive="$work/release.tar.gz"
 if ! timeout 30 head -c "$size" > "$archive" || [[ $(stat -c %s "$archive") != "$size" ]]; then
   echo 'Upload incomplete before activation.' >&2
@@ -83,6 +88,7 @@ if [[ "$previous" == "$target" ]]; then
   exit 0
 fi
 
+# 4. 按文件白名单解压到 releases/<SHA> 并预检入口语法
 if [[ ! -e "$target" ]]; then
   mkdir "$work/release"
   python3 - "$archive" "$work/release" <<'PY'
@@ -112,6 +118,7 @@ PY
 fi
 [[ $(readlink -e "$target") == "$root/$target" && $(cat "$target/REVISION") == "$revision" ]]
 runuser -u aster-archive -- node --check "$root/$target/server.cjs"
+# 5. 原子切换 current 软链、重启并验收通过后，仅保留当前版与上一版
 switched=1
 activate "$target"
 wait_ready "$target"

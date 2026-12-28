@@ -1,3 +1,4 @@
+// 第 26 关（远程档案移交）测试：CORS 预检限制、表单/JSON 回执响应头与未知档案拒绝。
 const request = require('supertest');
 const { createTestApp } = require('../helpers/createTestApp');
 
@@ -6,6 +7,7 @@ const origin = 'https://archive.example';
 const archiveId = 'AR-026';
 const receipt = '27-q8v6j6d6d4';
 
+// OPTIONS 预检放行 POST 但不放行自定义 content-type，迫使浏览器走简单表单请求
 test('preflight permits the origin and POST but does not allow the JSON content type', async () => {
   const response = await request(app)
     .options('/api/26')
@@ -21,6 +23,7 @@ test('preflight permits the origin and POST but does not allow the JSON content 
   expect(response.headers['access-control-expose-headers']).toBeUndefined();
 });
 
+// 合法提交通过 X-Archive-Receipt 下发第 27 关回执，但不通过 Expose-Headers 暴露给 JS
 test.each(['json', 'form'])(
   'accepts a %s transfer and sends a receipt without exposing it to scripts',
   async (type) => {
@@ -44,6 +47,7 @@ test.each(['json', 'form'])(
   }
 );
 
+// 未知档案 ID 返回 400 且不签发回执头
 test('rejects an unknown archive without issuing a receipt', async () => {
   const response = await request(app)
     .post('/api/26')

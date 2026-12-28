@@ -1,3 +1,4 @@
+// 运行配置加载：按「进程环境变量 > config/.env > 默认值」解析端口、Origin、TLS 证书、日志与第 20 关密钥。
 const path = require('node:path');
 const fs = require('node:fs');
 const dotenv = require('dotenv');

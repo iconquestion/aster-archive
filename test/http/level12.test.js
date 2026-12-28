@@ -1,3 +1,4 @@
+// 第 12 关（售货机认证）测试：登录态 Cookie、13 号房线索、参数校验与北京时间零点过期。
 const request = require('supertest');
 const { createApp } = require('../../src/app');
 const { getLevel12DailyPassword } = require('../../src/levels/12');
@@ -27,6 +28,7 @@ function sessionCookie(response) {
     .split(';', 1)[0];
 }
 
+// 未登录拒绝；登录后查 13 号房得线索，登出后旧 Cookie 失效
 test('requires login, unlocks room 13 clue, and revokes session on logout', async () => {
   const { client, agent } = createClient();
   await client.get(rooms + '?room_id=13').expect(401);
@@ -50,6 +52,7 @@ test('requires login, unlocks room 13 clue, and revokes session on logout', asyn
     .expect(401);
 });
 
+// 拦截空参数、错误口令与越界房间号；非 13 号房不泄露线索
 test('rejects invalid credentials and invalid room IDs', async () => {
   const { client, agent } = createClient();
   await client
@@ -66,6 +69,7 @@ test('rejects invalid credentials and invalid room IDs', async () => {
   expect(missing.body.message).not.toMatch(/\b13-[a-z0-9]{10}\b/);
 });
 
+// 跨北京时间 00:00 后旧会话与昨日口令同时失效，新口令可正常登录
 test('expires sessions at Beijing midnight', async () => {
   jest.useFakeTimers({
     now: Date.parse('2026-12-31T15:59:59.000Z'),

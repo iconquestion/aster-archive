@@ -1,3 +1,4 @@
+// 特殊协议关卡测试：启动真实随机端口 HTTP/HTTPS 服务，验证第 15 关 WS、第 17 关 Trailer、第 21 关 Early Hints。
 const http = require('http');
 const https = require('https');
 const { once } = require('node:events');
@@ -15,6 +16,7 @@ describe('Protocol-specific levels', () => {
     await runtime?.close();
   });
 
+  // 15 关：同时在 ws 与 wss 上验证迷宫初始化、3×3 视野返回与一步合法移动
   test.each(['ws', 'wss'])(
     '15 initializes a local view and moves over %s',
     async (scheme) => {
@@ -61,6 +63,7 @@ describe('Protocol-specific levels', () => {
     }
   );
 
+  // 17 关：HTTPS 响应头声明 Trailer 并在响应体末尾附带第 18 关线索，正文不泄线索
   test('17 sends a declared clue trailer after the HTTPS response body', async () => {
     const res = await request(https, {
       port: runtime.httpsPort,
@@ -87,6 +90,7 @@ describe('Protocol-specific levels', () => {
     expect(res.headers[clueTrailer]).toBeUndefined();
   });
 
+  // 21 关：先发 103 Early Hints（Link 指向序曲文本）再返 200，且序曲静态文件可访问
   test('21 sends the overture as Early Hints on the same-origin route', async () => {
     const res = await request(http, {
       port: runtime.httpPort,

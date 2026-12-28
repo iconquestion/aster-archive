@@ -1,8 +1,11 @@
+# CI 与自动发布主流程：
+# PR / push main / 手动触发 → ci-gate（检/测/构建/按需打包）→ 仅 main 产出新包时自动 SSH 部署上线。
 name: CI
 
 permissions:
   contents: read
 
+# 触发条件：向 main 提 PR、推/合入 main，或在网页 Actions 手动触发
 on:
   pull_request:
     branches:
@@ -12,11 +15,13 @@ on:
       - main
   workflow_dispatch:
 
+# 同分支并发策略：PR 新提交直接取消旧运行；main 推送排队不取消
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # 阶段 1：代码校验、全量测试、打包独立产物；仅在 main 有生产改动（或手动触发）时压缩并上传制品
   ci-gate:
     name: ci-gate
     runs-on: ubuntu-24.04
@@ -31,6 +36,7 @@ jobs:
         with:
           persist-credentials: false
 
+      # Node 版本以仓库根目录 .nvmrc 为准
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
@@ -46,15 +52,18 @@ jobs:
       - name: Run lint
         run: npm run lint
 
+      # 生成测试所需的临时自签名 TLS 证书与 config/.env
       - name: Prepare CI environment
         run: bash scripts/setup-ci-env.sh
 
       - name: Run tests
         run: npm test
 
+      # 经 scripts/build-release.js 将服务端与静态资源构建到 dist/
       - name: Build the standalone release
         run: npm run build
 
+      # 仅 push main 时执行：对比上次成功 main，仅白名单生产文件有变动才标记 release=true
       - name: Check for release changes
         id: release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -77,11 +86,13 @@ jobs:
             echo 'release=true' >> "$GITHUB_OUTPUT"
           fi
 
+      # 将 dist/ 压缩为 aster-archive-<SHA>.tar.gz 并生成 .sha256
       - name: Package the release
         if: steps.release.outputs.release == 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         id: package
         run: bash scripts/package-release.sh
 
+      # 上传压缩包与校验和，产出 artifact-id 供 deploy 阶段领取
       - name: Upload release and checksum
         if: steps.package.outcome == 'success'
         id: upload
@@ -92,6 +103,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  # 阶段 2：自动部署生产（无人工审批），仅在 main 产出了压缩包时串行执行
+  # 凭证取自仓库级 secrets.DEPLOY_SSH_KEY 与 vars.DEPLOY_KNOWN_HOSTS
   deploy:
     name: Deploy production
     needs: ci-gate
@@ -111,6 +124,8 @@ jobs:
           path: ${{ runner.temp }}/aster-release
           merge-multiple: true
 
+      # 通过 SSH 管道推送 "<SHA> <SHA256> <size>\n" + .tar.gz 给服务器强制命令 /usr/local/sbin/aster-archive-deploy
+      # 仅当 main 仍指向当前 SHA 才推送；服务器在切版前中断上传会返回 75，此处最多重试一次
       - name: Publish release over SSH
         shell: bash
         env:

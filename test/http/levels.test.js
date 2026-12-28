@@ -1,3 +1,4 @@
+// 关卡常规 HTTP 与静态线索测试：覆盖第 01–09、13–14、16、18–19、22、24–25 关的核心通关载体与接口分支。
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const fs = require('fs');
@@ -40,11 +41,13 @@ describe('Levels 01-16 HTTP and static clues', () => {
     return '/' + directory.name + '/';
   }
 
+  // 01 关：HTML 注释中隐藏下一关线索
   test('01 places a clue in an HTML comment', async () => {
     const page = await client.get(pagePath('01')).expect(200);
     expect(page.text.match(/<!--[\s\S]*?-->/g)?.join('\n')).toMatch(clue);
   });
 
+  // 02 关：页面引用的 CSS 样式表中隐藏线索
   test('02 serves a clue in a stylesheet referenced by the page', async () => {
     const page = await client.get(pagePath('02')).expect(200);
     const stylesheets = (page.text.match(/<link\b[^>]*>/gi) ?? [])
@@ -62,16 +65,19 @@ describe('Levels 01-16 HTTP and static clues', () => {
     ).toBe(true);
   });
 
+  // 03 关：<head> 的 <meta> 标签中隐藏线索
   test('03 places a clue in the metadata of the document head', async () => {
     const page = await client.get(pagePath('03')).expect(200);
     const head = page.text.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
     expect(head?.match(/<meta\b[^>]*>/gi)?.join('\n')).toMatch(clue);
   });
 
+  // 04 关：/api/04 响应头 X-Archive-Next 返回线索
   test('04 exposes a clue in its response header', async () => {
     await client.get('/api/04').expect(200).expect('X-Archive-Next', clue);
   });
 
+  // 05 关：仅允许 POST，其余方法返回 405 与 Allow 头
   test('05 rejects unsupported methods and accepts POST on the same route', async () => {
     await Promise.all(
       ['get', 'head', 'put', 'patch', 'delete'].map((method) =>
@@ -82,6 +88,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     expect(res.body.message).toMatch(clue);
   });
 
+  // 06 / 07 关：按查询参数（level=manager / location=manager_office）决定是否返回线索
   test.each([
     ['06', 'level', 'manager'],
     ['07', 'location', 'manager_office'],
@@ -102,6 +109,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     }
   );
 
+  // 08 关：robots.txt 披露的目录支持 serve-index 目录索引
   test('08 advertises a directory that serves an index', async () => {
     const root = pagePath('08');
     const robots = await client.get(root + 'robots.txt').expect(200);
@@ -118,6 +126,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     expect(indexes).toContain(true);
   });
 
+  // 09 关：当前脚本存在更早的 .vN.js 归档版本，线索藏在旧版脚本中
   test('09 exposes a clue in the archived script', async () => {
     const page = await client.get(pagePath('09')).expect(200);
     const current = page.text.match(
@@ -140,6 +149,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     ).toBe(true);
   });
 
+  // 13 关：sitemap.xml 包含首页未链接的隐藏本地页面
   test('13 lists an unlinked local page in the sitemap', async () => {
     const root = pagePath('13');
     const [page, sitemap] = await Promise.all([
@@ -162,6 +172,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     await client.get(extra).expect(200);
   });
 
+  // 14 关：/api/14/login 下发混淆认证头，并接受大小写不敏感的 Basic 认证
   test('14 issues a challenge and accepts Basic authentication', async () => {
     const login = '/api/14/login';
     await client.post(login).expect(401).expect('VVVVVV-4uth3ntic4t3', /\S/);
@@ -177,6 +188,7 @@ describe('Levels 01-16 HTTP and static clues', () => {
     expect(rejected.body.message).toMatch(/\S/);
   });
 
+  // 16 关：仅根据 Referer 里的 timepoint=2077 判定，忽略请求自身查询参数
   test('16 reads the year from Referer instead of the request URL', async () => {
     const endpoint = '/api/16';
     const exhibit = 'http://localhost/exhibit?timepoint=';
@@ -211,6 +223,7 @@ describe('Levels 18-25', () => {
     app = createIsolatedLevelsApp();
   });
 
+  // 18 关：通过 16 字节 Range 206 分片拼接出第 19 关线索
   test('18 serves 16-byte slices that reconstruct the next level clue', async () => {
     const getChunk = (start) =>
       request(app)
@@ -236,6 +249,7 @@ describe('Levels 18-25', () => {
     );
   });
 
+  // 18 关：无 Range 返回提示，超长或非法 Range 返回 416
   test('18 returns a hint without Range and rejects invalid byte ranges', async () => {
     const client = request(app);
     await client
@@ -256,6 +270,7 @@ describe('Levels 18-25', () => {
     }
   });
 
+  // 19 关：页面引用的两份 .woff2 字体有效，且页面不明文泄露第 20 关路径
   test('19 serves its webfonts without leaking the next entrance', async () => {
     const client = request(app);
     const levelPath = '/19-h9m4q2z8xc/';
@@ -281,8 +296,7 @@ describe('Levels 18-25', () => {
     await client.get(`/${nextLevel}/`).expect(200);
   });
 
-  // 测试方式：分别用英文 Accept-Language 和默认语言请求，比较接口分支行为。
-  // 通过标准：英文分支必须出现 23 线索；默认分支不能泄露线索。
+  // 22 关：Accept-Language 含 en 时返回第 23 关线索，默认语言不泄露
   test('22 returns different content for English and default language branches', async () => {
     const englishRes = await request(app)
       .get('/api/22')
@@ -296,8 +310,7 @@ describe('Levels 18-25', () => {
     expect(defaultRes.body.message).not.toContain('23-f6y5v4v0k0');
   });
 
-  // 测试方式：直接读取 feed.xml，验证 RSS/Feed 文件是否承担了藏线索的职责。
-  // 通过标准：返回 200，XML 内容中出现 25 的路径。
+  // 24 关：feed.xml 中包含第 25 关路径
   test('24 exposes the 25 clue inside feed.xml', async () => {
     const res = await request(app).get('/24-n2w0c9l1t8/feed.xml');
 
@@ -305,6 +318,7 @@ describe('Levels 18-25', () => {
     expect(res.text).toContain('25-v5f2b5h0e9');
   });
 
+  // 25 关：/api/25 按档案 ID 返回无会话密文，缺参/重复参 400、不存在 404
   test('25 serves one encrypted record per ID without a session', async () => {
     const app = createTestApp();
     for (const id of ['AR-018', 'AR-042', 'AR-079']) {

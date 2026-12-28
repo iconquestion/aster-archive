@@ -1,3 +1,6 @@
+// 构建独立发布产物到 dist/：
+// 用 esbuild 将 src/index.js 打包为单文件 dist/server.cjs，复制 public/ 与前端依赖到 dist/assets/，
+// 并写入第三方许可 THIRD-PARTY.txt 与当前提交号 REVISION。
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');

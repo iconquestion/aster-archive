@@ -1,3 +1,4 @@
+// 第 20 关（Wordle）测试：无状态 JWT 局内计分、6 次上限、重置、非法输入拦截与缺密钥 503 降级。
 const crypto = require('node:crypto');
 const request = require('supertest');
 const { createApp } = require('../../src/app');
@@ -43,6 +44,7 @@ function useFixtureGameId() {
     .mockReturnValueOnce(Buffer.from(gameId, 'hex'));
 }
 
+// 开局下发 6 次机会的 JWT Cookie，并正确计算大小写混合与重复字母的命中状态
 test('init starts a round and guess scores mixed-case repeated letters', async () => {
   useFixtureGameId();
   const { client, init, guess } = createClient();
@@ -72,6 +74,7 @@ test('init starts a round and guess scores mixed-case repeated letters', async (
   });
 });
 
+// 猜中答案返回第 21 关 flag 与可访问入口
 test('winning guess returns the next level flag and route', async () => {
   useFixtureGameId();
   const { client, init, guess } = createClient();
@@ -89,6 +92,7 @@ test('winning guess returns the next level flag and route', async () => {
   await client.get(winner.body.nextLevel).expect(200);
 });
 
+// 连续猜错 6 次结束本局且不给 flag，继续提交返回 409 round_finished
 test('sixth miss finishes the round and rejects further guesses', async () => {
   useFixtureGameId();
   const { init, guess } = createClient();
@@ -106,6 +110,7 @@ test('sixth miss finishes the round and rejects further guesses', async () => {
   expect(exhausted.body).toEqual({ code: 'round_finished' });
 });
 
+// 拦截缺失/篡改 JWT（401）与非法猜测（400）；reset 可重开满次数新局
 test('reset starts a fresh game and invalid tokens or guesses are rejected', async () => {
   const { app, init, guess } = createClient({ now: Date.now });
   const token = issuedToken(await init().expect(200));
@@ -130,6 +135,7 @@ test('reset starts a fresh game and invalid tokens or guesses are rejected', asy
   expect(afterReset.body.remainingAttempts).toBe(5);
 });
 
+// 服务端未配置密钥时仅第 20 关降级 503，不影响 /api/status
 test('unavailable Wordle keys return 503 without affecting /api/status', async () => {
   const { client, init } = createClient({ jwtSecret: '' });
   const res = await init().expect('Cache-Control', 'no-store').expect(503);
