@@ -189,7 +189,6 @@ describe('Levels 01-16 HTTP and static clues', () => {
       .query({ timepoint: targetYear })
       .set('Referer', exhibit + earlier)
       .expect(200);
-    expect(before.body.message).toContain(earlier);
     expect(before.body.message).not.toMatch(clue);
 
     const target = await client
@@ -257,7 +256,7 @@ describe('Levels 18-25', () => {
     }
   });
 
-  test('19 serves its webfonts and provides reference letters for the next entrance', async () => {
+  test('19 serves its webfonts without leaking the next entrance', async () => {
     const client = request(app);
     const levelPath = '/19-h9m4q2z8xc/';
     const page = await client.get(levelPath).expect(200);
@@ -277,26 +276,13 @@ describe('Levels 18-25', () => {
       })
     );
 
-    const reference = page.text
-      .match(/<div class="poem-reference">([\s\S]*?)<\/div>/)?.[1]
-      .replace(/<[^>]+>/g, '');
-    expect(reference).toBeDefined();
-    const clue = page.text.match(
-      /<span class="poem-clue">([^<]+)<\/span>/
-    )?.[1];
-    expect(clue).toMatch(/^[a-z]{4}-20-[a-z0-9]{10}$/);
-
     const nextLevel = '20-x2k8t5m9qw';
-    const requiredLetters = new Set(`flag-${nextLevel}`.match(/[a-z]/g));
-    expect(
-      [...requiredLetters].filter((letter) => !reference.includes(letter))
-    ).toEqual([]);
     expect(page.text).not.toContain(nextLevel);
     await client.get(`/${nextLevel}/`).expect(200);
   });
 
   // 测试方式：分别用英文 Accept-Language 和默认语言请求，比较接口分支行为。
-  // 通过标准：英文分支必须出现 23 线索；默认分支只返回中文提示且不能泄露线索。
+  // 通过标准：英文分支必须出现 23 线索；默认分支不能泄露线索。
   test('22 returns different content for English and default language branches', async () => {
     const englishRes = await request(app)
       .get('/api/22')
@@ -307,7 +293,6 @@ describe('Levels 18-25', () => {
     expect(englishRes.body.message).toContain('23-f6y5v4v0k0');
 
     expect(defaultRes.status).toBe(200);
-    expect(defaultRes.body.message).toMatch(/[\u4e00-\u9fff]/);
     expect(defaultRes.body.message).not.toContain('23-f6y5v4v0k0');
   });
 

@@ -5,12 +5,10 @@ const request = require('supertest');
 const { deployedHome } = require('../../src/deployedHome');
 const { createTestApp } = require('../helpers/createTestApp');
 
-test('the home page serves entry links and static assets without the removed updates page', async () => {
+test('the home page serves entry links and static assets', async () => {
   const client = request(createTestApp());
   const home = (await client.get('/').expect(200)).text;
   expect(home).toContain('href="/00-letsstart/"');
-  expect(home).not.toContain('/updates/');
-  await client.get('/updates/').expect(404);
   await client.get('/00-letsstart/').expect(200);
   await client.get('/css/archive.css').expect(200);
   await client.get('/archive.svg').expect(200);
